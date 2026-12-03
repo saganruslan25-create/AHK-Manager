@@ -2,10 +2,10 @@
 
 У цій папці розміщуються інсталятор і manifest поточного релізу. Додайте їх як assets до публічного GitHub Release.
 
-## Реліз 0.9 Preview.2
+## Реліз 0.9 Preview.3
 
-1. Створіть публічний Release з тегом `v0.9.0-preview.2`. Не позначайте його як prerelease, щоб `releases/latest/download` вказувало на нього.
-2. Значення `version` у manifest має бути числовим (`0.9.0.2`), оскільки updater порівнює числові версії збірки.
+1. Створіть публічний Release з тегом `v0.9.0-preview.3`. Не позначайте його як prerelease, щоб `releases/latest/download` вказувало на нього.
+2. Значення `version` у manifest має бути числовим (`0.9.0.3`), оскільки updater порівнює числові версії збірки.
 3. Додайте до Release обидва файли з цієї папки без перейменування:
    - `AHKManager-Setup.exe`
    - `manifest.json`
