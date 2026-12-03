@@ -47,6 +47,49 @@ public sealed class SupabaseStoreService
         return LoadScriptsAsync("moderation_status=eq.approved", includeCode: true, cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, long>> LoadStoreScriptLikeCountsAsync(
+        IReadOnlyCollection<Guid> scriptIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scriptIds);
+        if (scriptIds.Count > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scriptIds), "За один запит можна передати не більше 100 скриптів.");
+        }
+
+        var requestedIds = scriptIds.Distinct().ToArray();
+        if (requestedIds.Any(id => id == Guid.Empty))
+        {
+            throw new ArgumentException("Ідентифікатори скриптів мають бути заповнені.", nameof(scriptIds));
+        }
+        if (requestedIds.Length == 0)
+        {
+            return new Dictionary<Guid, long>();
+        }
+
+        using var request = CreateRequest(
+            HttpMethod.Post,
+            "rest/v1/rpc/get_store_script_social_counts");
+        request.Content = JsonContent.Create(new { target_script_ids = requestedIds });
+        var responseBody = await SendAsync(request, cancellationToken);
+        var rows = JsonSerializer.Deserialize<List<StoreScriptLikeCountRow>>(responseBody, JsonOptions)
+            ?? throw new InvalidDataException("Supabase вернул некорректную статистику лайков.");
+        var requestedIdSet = new HashSet<Guid>(requestedIds);
+        var counts = new Dictionary<Guid, long>();
+        foreach (var row in rows)
+        {
+            if (row.ScriptId == Guid.Empty
+                || !requestedIdSet.Contains(row.ScriptId)
+                || row.LikeCount < 0
+                || !counts.TryAdd(row.ScriptId, row.LikeCount))
+            {
+                throw new InvalidDataException("Supabase вернул некорректную статистику лайков.");
+            }
+        }
+
+        return counts;
+    }
+
     public Task<IReadOnlyList<StoreProduct>> LoadPublicAuthorScriptsAsync(
         Guid authorId,
         CancellationToken cancellationToken = default)
@@ -305,8 +348,15 @@ public sealed class SupabaseStoreService
 
     public Uri GetAvatarUri(SupabaseProfile profile)
     {
-        var path = $"storage/v1/object/public/profile-avatars/{profile.UserId:D}/avatar";
-        var version = profile.UpdatedAt == default ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() : profile.UpdatedAt.Ticks;
+        return GetAvatarUri(profile.UserId, profile.UpdatedAt);
+    }
+
+    public Uri GetAvatarUri(Guid userId, DateTimeOffset? updatedAt)
+    {
+        var path = $"storage/v1/object/public/profile-avatars/{userId:D}/avatar";
+        var version = updatedAt is { } timestamp && timestamp != default
+            ? timestamp.Ticks
+            : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         return new Uri(_projectUri, $"{path}?v={version}");
     }
 
@@ -315,6 +365,16 @@ public sealed class SupabaseStoreService
         CancellationToken cancellationToken = default)
     {
         using var request = CreateRequest(HttpMethod.Post, "rest/v1/rpc/is_app_owner", accessToken);
+        request.Content = JsonContent.Create(new { });
+        var responseBody = await SendAsync(request, cancellationToken);
+        return JsonSerializer.Deserialize<bool>(responseBody, JsonOptions);
+    }
+
+    public async Task<bool> IsStoreAdminAsync(
+        string accessToken,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Post, "rest/v1/rpc/is_store_admin", accessToken);
         request.Content = JsonContent.Create(new { });
         var responseBody = await SendAsync(request, cancellationToken);
         return JsonSerializer.Deserialize<bool>(responseBody, JsonOptions);
@@ -521,7 +581,16 @@ public sealed class SupabaseStoreService
                 throw new InvalidDataException("Supabase вернул некорректный комментарий.");
             }
 
-            return new StoreComment(row.Id, row.UserId, row.Username, row.Body, row.CreatedAt);
+            var avatarUri = string.IsNullOrWhiteSpace(row.AvatarPath)
+                ? null
+                : GetAvatarUri(row.UserId, row.AvatarUpdatedAt);
+            return new StoreComment(
+                row.Id,
+                row.UserId,
+                row.Username,
+                row.Body,
+                row.CreatedAt,
+                avatarUri);
         }).ToArray();
     }
 
@@ -545,6 +614,51 @@ public sealed class SupabaseStoreService
             target_script_id = scriptId,
             comment_body = body
         });
+        _ = await SendAsync(request, cancellationToken);
+    }
+
+    public async Task UpdateStoreScriptCommentAsync(
+        string accessToken,
+        Guid commentId,
+        string body,
+        CancellationToken cancellationToken = default)
+    {
+        if (commentId == Guid.Empty)
+        {
+            throw new ArgumentException("Нужен корректный идентификатор комментария.", nameof(commentId));
+        }
+        if (string.IsNullOrWhiteSpace(body) || body.Trim().Length > 1000)
+        {
+            throw new ArgumentException("Комментарий должен содержать от 1 до 1000 символов.", nameof(body));
+        }
+
+        using var request = CreateRequest(
+            HttpMethod.Post,
+            "rest/v1/rpc/update_store_script_comment",
+            accessToken);
+        request.Content = JsonContent.Create(new
+        {
+            target_comment_id = commentId,
+            comment_body = body
+        });
+        _ = await SendAsync(request, cancellationToken);
+    }
+
+    public async Task DeleteStoreScriptCommentAsync(
+        string accessToken,
+        Guid commentId,
+        CancellationToken cancellationToken = default)
+    {
+        if (commentId == Guid.Empty)
+        {
+            throw new ArgumentException("Нужен корректный идентификатор комментария.", nameof(commentId));
+        }
+
+        using var request = CreateRequest(
+            HttpMethod.Post,
+            "rest/v1/rpc/delete_store_script_comment",
+            accessToken);
+        request.Content = JsonContent.Create(new { target_comment_id = commentId });
         _ = await SendAsync(request, cancellationToken);
     }
 
@@ -814,6 +928,15 @@ public sealed class SupabaseStoreService
         public short? MyReaction { get; init; }
     }
 
+    private sealed class StoreScriptLikeCountRow
+    {
+        [JsonPropertyName("script_id")]
+        public Guid ScriptId { get; init; }
+
+        [JsonPropertyName("like_count")]
+        public long LikeCount { get; init; }
+    }
+
     private sealed class StoreCommentRow
     {
         [JsonPropertyName("id")]
@@ -824,6 +947,12 @@ public sealed class SupabaseStoreService
 
         [JsonPropertyName("username")]
         public string Username { get; init; } = string.Empty;
+
+        [JsonPropertyName("avatar_path")]
+        public string? AvatarPath { get; init; }
+
+        [JsonPropertyName("avatar_updated_at")]
+        public DateTimeOffset? AvatarUpdatedAt { get; init; }
 
         [JsonPropertyName("body")]
         public string Body { get; init; } = string.Empty;

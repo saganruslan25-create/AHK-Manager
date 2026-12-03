@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         SettingsPage.BackRequested += ShowLibraryPage;
         SettingsPage.PreferencesChanged += ApplyPreferences;
         SettingsPage.UpdateSettingsChanged += ApplyUpdateSettings;
+        SettingsPage.RunScriptsAsAdministratorChanged += ApplyRunScriptsAsAdministrator;
         StorePage.AuthSessionChanged += SaveStoreSession;
         StorePage.AccountStateChanged += (profile, avatarUri) =>
         {
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
             SettingsPage.SetScriptsFolder(_settings.ScriptsFolder);
             SettingsPage.SetPreferences(_settings.Language, _settings.Theme);
             SettingsPage.SetUpdateSettings(_settings.UpdateChecksEnabled);
+            SettingsPage.SetRunScriptsAsAdministrator(_settings.RunScriptsAsAdministrator);
             if (_settings.UpdateChecksEnabled)
             {
                 _ = CheckAppUpdateSilentlyAsync();
@@ -384,9 +386,13 @@ public partial class MainWindow : Window
             }
         }
 
-        var safetyWarning = entry.StoreProductId.HasValue
-            ? UiPreferences.Get("RunStoreScriptWarning")
-            : UiPreferences.Get("RunScriptWarning");
+        var safetyWarning = _settings.RunScriptsAsAdministrator
+            ? UiPreferences.Get(entry.StoreProductId.HasValue
+                ? "RunStoreScriptAdminWarning"
+                : "RunAdminScriptWarning")
+            : UiPreferences.Get(entry.StoreProductId.HasValue
+                ? "RunStoreScriptWarning"
+                : "RunScriptWarning");
         var confirmation = string.Format(
             CultureInfo.CurrentCulture,
             UiPreferences.Get("ConfirmRunScript"),
@@ -405,13 +411,23 @@ public partial class MainWindow : Window
         {
             var verifiedScript = _library.OpenVerifiedScript(entry);
             var scriptPath = Path.GetFullPath(Path.Combine(_library.LibraryPath, entry.FileName));
+            var runAsAdministrator = _settings.RunScriptsAsAdministrator;
             var startInfo = new ProcessStartInfo
             {
                 FileName = installation.Path,
                 WorkingDirectory = _library.LibraryPath,
-                UseShellExecute = false
+                UseShellExecute = runAsAdministrator
             };
-            startInfo.ArgumentList.Add(scriptPath);
+            if (runAsAdministrator)
+            {
+                startInfo.Verb = "runas";
+                startInfo.Arguments = $"\"{scriptPath}\"";
+            }
+            else
+            {
+                startInfo.ArgumentList.Add(scriptPath);
+            }
+
             var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
             process.Exited += (_, _) =>
             {
@@ -433,6 +449,15 @@ public partial class MainWindow : Window
             }
 
             StatusText.Text = UiPreferences.Get("RunStarted");
+        }
+        catch (System.ComponentModel.Win32Exception exception) when (
+            _settings.RunScriptsAsAdministrator
+            && exception.NativeErrorCode == 1223)
+        {
+            AppNotificationService.Show(
+                UiPreferences.Get("RunElevationCancelled"),
+                NotificationLevel.Information,
+                UiPreferences.Get("RunScript"));
         }
         catch (Exception exception) when (
             exception is IOException
@@ -1062,6 +1087,35 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ApplyRunScriptsAsAdministrator(bool enabled)
+    {
+        var oldSettings = _settings;
+        var updatedSettings = CopySettings(oldSettings);
+        updatedSettings.RunScriptsAsAdministrator = enabled;
+
+        try
+        {
+            updatedSettings.Save();
+            _settings = updatedSettings;
+            SettingsPage.SetRunScriptsAsAdministrator(enabled);
+        }
+        catch (Exception exception) when (
+            exception is IOException
+            or UnauthorizedAccessException
+            or InvalidDataException
+            or System.Security.Cryptography.CryptographicException
+            or System.Security.SecurityException
+            or ArgumentException
+            or NotSupportedException)
+        {
+            SettingsPage.SetRunScriptsAsAdministrator(oldSettings.RunScriptsAsAdministrator);
+            AppNotificationService.Show(
+                $"{UiPreferences.Get("RunAdminSettingSaveFailed")}\n\n{exception.Message}",
+                NotificationLevel.Error,
+                UiPreferences.Get("SettingsErrorTitle"));
+        }
+    }
+
     private void SaveStoreSession(SupabaseAuthSession? session)
     {
         if (session is not null && string.IsNullOrWhiteSpace(session.RefreshToken))
@@ -1102,6 +1156,7 @@ public partial class MainWindow : Window
         ScriptsFolder = source.ScriptsFolder,
         Language = source.Language,
         Theme = source.Theme,
+        RunScriptsAsAdministrator = source.RunScriptsAsAdministrator,
         SupabaseProjectUrl = source.SupabaseProjectUrl,
         SupabasePublishableKey = source.SupabasePublishableKey,
         SupabaseSessionProjectUrl = source.SupabaseSessionProjectUrl,

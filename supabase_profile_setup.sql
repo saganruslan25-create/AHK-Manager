@@ -225,6 +225,14 @@ create policy "Users can upload their own profile avatar"
         and (storage.foldername(name))[1] = auth.uid()::text
     );
 
+drop policy if exists "Users can view their own profile avatar objects" on storage.objects;
+create policy "Users can view their own profile avatar objects"
+    on storage.objects for select to authenticated
+    using (
+        bucket_id = 'profile-avatars'
+        and (storage.foldername(name))[1] = auth.uid()::text
+    );
+
 drop policy if exists "Users can update their own profile avatar" on storage.objects;
 create policy "Users can update their own profile avatar"
     on storage.objects for update to authenticated

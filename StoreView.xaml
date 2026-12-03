@@ -370,13 +370,28 @@
                                                    FontSize="11" TextWrapping="Wrap" LineHeight="17" Margin="0,10,0,8"
                                                    MaxHeight="51"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <DockPanel Grid.Row="3" LastChildFill="False">
-                                            <TextBlock Text="{Binding Version}" Foreground="{DynamicResource Theme.Muted}"
-                                                       FontSize="10" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{DynamicResource Text.ViewDetails}" DockPanel.Dock="Right"
+                                        <Grid Grid.Row="3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Version}" Foreground="{DynamicResource Theme.Muted}"
+                                                           FontSize="10" VerticalAlignment="Center"/>
+                                                <Border Background="{DynamicResource Theme.Hover}" CornerRadius="9"
+                                                        Padding="7,3" Margin="9,0,0,0"
+                                                        ToolTip="{DynamicResource Text.StoreLike}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="👍" FontSize="10"/>
+                                                        <TextBlock Text="{Binding LikeCount}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                                                   FontSize="10" Margin="4,0,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{DynamicResource Text.ViewDetails}"
                                                        Foreground="{DynamicResource Theme.TextPrimary}" FontSize="10"
                                                        FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        </DockPanel>
+                                        </Grid>
                                     </Grid>
                                 </Button>
                             </DataTemplate>
@@ -455,22 +470,22 @@
                             </Grid>
                         </StackPanel>
 
-                        <Grid Grid.Column="2">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="{DynamicResource Text.CodePreview}" Foreground="{DynamicResource Theme.TextSecondary}"
-                                       FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                            <Border Grid.Row="1" Background="{DynamicResource Theme.EditorBackground}"
-                                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1" CornerRadius="10">
+                        <Expander Grid.Column="2" x:Name="CodePreviewExpander" IsExpanded="True">
+                            <Expander.Header>
+                                <TextBlock Text="{DynamicResource Text.CodePreview}"
+                                           Foreground="{DynamicResource Theme.TextSecondary}"
+                                           FontSize="11" FontWeight="SemiBold"/>
+                            </Expander.Header>
+                            <Border Background="{DynamicResource Theme.EditorBackground}"
+                                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                    CornerRadius="10" Margin="0,8,0,0" Height="240">
                                 <TextBox x:Name="CodePreviewBox" IsReadOnly="True" AcceptsReturn="True"
                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                          TextWrapping="NoWrap" Background="Transparent" BorderThickness="0"
                                          Foreground="{DynamicResource Theme.TextPrimary}" FontFamily="Consolas"
                                          FontSize="12" Padding="14,12" SelectionBrush="{DynamicResource Theme.Selection}"/>
                             </Border>
-                        </Grid>
+                        </Expander>
                     </Grid>
 
                     <DockPanel Grid.Row="2" Margin="0,16,0,0" LastChildFill="False">
@@ -506,16 +521,18 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <Button x:Name="StoreLikeButton" Style="{StaticResource QuietButton}"
+                                            ToolTip="{DynamicResource Text.StoreLike}"
                                             Click="StoreLikeButton_Click" Margin="0,0,7,0" Padding="11,7">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{DynamicResource Text.StoreLike}"/>
+                                            <TextBlock Text="👍" FontSize="14"/>
                                             <TextBlock x:Name="StoreLikeCountText" Margin="6,0,0,0" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="StoreDislikeButton" Style="{StaticResource QuietButton}"
+                                            ToolTip="{DynamicResource Text.StoreDislike}"
                                             Click="StoreDislikeButton_Click" Padding="11,7">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{DynamicResource Text.StoreDislike}"/>
+                                            <TextBlock Text="👎" FontSize="14"/>
                                             <TextBlock x:Name="StoreDislikeCountText" Margin="6,0,0,0" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
@@ -538,18 +555,30 @@
                             </StackPanel>
 
                             <StackPanel x:Name="StoreCommentEditor" Visibility="Collapsed" Margin="0,12,0,0">
-                                <TextBlock Text="{DynamicResource Text.StoreCommentPrompt}"
+                                <TextBlock x:Name="StoreCommentPromptText"
+                                           Text="{DynamicResource Text.StoreCommentPrompt}"
                                            Foreground="{DynamicResource Theme.TextSecondary}" FontSize="11" Margin="0,0,0,6"/>
-                                <TextBox x:Name="StoreCommentBox" MinHeight="76" MaxLength="1000"
-                                         AcceptsReturn="True" TextWrapping="Wrap"
-                                         VerticalScrollBarVisibility="Auto"
-                                         Background="{DynamicResource Theme.InputBackground}"
-                                         Foreground="{DynamicResource Theme.TextPrimary}"
-                                         BorderBrush="{DynamicResource Theme.Border}"
-                                         Padding="10,8"/>
-                                <Button x:Name="PostStoreCommentButton" Content="{DynamicResource Text.StorePostComment}"
-                                        Style="{StaticResource ActionButton}" Click="PostStoreCommentButton_Click"
-                                        HorizontalAlignment="Right" Margin="0,8,0,0" Padding="13,8"/>
+                                <Border Background="{DynamicResource Theme.InputBackground}"
+                                        BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                        CornerRadius="12">
+                                    <TextBox x:Name="StoreCommentBox" MinHeight="76" MaxLength="1000"
+                                             AcceptsReturn="True" TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Background="Transparent" BorderThickness="0"
+                                             Foreground="{DynamicResource Theme.TextPrimary}"
+                                             Padding="12,10"/>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                    <Button x:Name="CancelStoreCommentEditButton"
+                                            Content="{DynamicResource Text.StoreCancelCommentEdit}"
+                                            Style="{StaticResource QuietButton}"
+                                            Click="CancelStoreCommentEditButton_Click"
+                                            Visibility="Collapsed" Margin="0,0,7,0" Padding="12,8"/>
+                                    <Button x:Name="PostStoreCommentButton"
+                                            Content="{DynamicResource Text.StorePostComment}"
+                                            Style="{StaticResource ActionButton}"
+                                            Click="PostStoreCommentButton_Click" Padding="13,8"/>
+                                </StackPanel>
                             </StackPanel>
 
                             <TextBlock x:Name="StoreCommentsEmptyText"
@@ -563,16 +592,67 @@
                                                 BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
                                                 CornerRadius="9" Padding="11" Margin="0,0,0,7">
                                             <StackPanel>
-                                                <DockPanel>
-                                                    <TextBlock Text="{Binding Username}" FontSize="10"
-                                                               FontWeight="SemiBold"
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid Width="34" Height="34">
+                                                        <Ellipse Fill="{DynamicResource Theme.IconBackground}"/>
+                                                        <TextBlock Text="{Binding AvatarInitial}"
+                                                                   Foreground="{DynamicResource Theme.Accent}"
+                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                        <Ellipse>
+                                                            <Ellipse.Fill>
+                                                                <ImageBrush ImageSource="{Binding AvatarUri}"
+                                                                            Stretch="UniformToFill"/>
+                                                            </Ellipse.Fill>
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding AvatarUri}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                    </Grid>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Username}" FontSize="10"
+                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" Margin="9,0,8,0"
                                                                Foreground="{DynamicResource Theme.TextPrimary}"/>
-                                                    <TextBlock Text="{Binding CreatedAtLabel}" DockPanel.Dock="Right"
-                                                               FontSize="9" Foreground="{DynamicResource Theme.Muted}"/>
-                                                </DockPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding CreatedAtLabel}"
+                                                               FontSize="9" TextAlignment="Right"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Theme.Muted}"/>
+                                                </Grid>
                                                 <TextBlock Text="{Binding Body}" FontSize="11"
                                                            Foreground="{DynamicResource Theme.TextSecondary}"
                                                            TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <StackPanel.Style>
+                                                        <Style TargetType="StackPanel">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsMine}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </StackPanel.Style>
+                                                    <Button Content="{DynamicResource Text.StoreCommentEdit}"
+                                                            Style="{StaticResource QuietButton}"
+                                                            Click="EditStoreCommentButton_Click"
+                                                            Margin="0,6,6,0" Padding="9,5"/>
+                                                    <Button Content="{DynamicResource Text.StoreCommentDelete}"
+                                                            Style="{StaticResource QuietButton}"
+                                                            Click="DeleteStoreCommentButton_Click"
+                                                            Margin="0,6,0,0" Padding="9,5"/>
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -776,7 +856,7 @@
                                                     </Trigger>
                                                     <Trigger Property="IsSelected" Value="True">
                                                         <Setter TargetName="EntryBorder" Property="Background"
-                                                                Value="{DynamicResource Theme.Hover}"/>
+                                                                Value="{DynamicResource Theme.Selection}"/>
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -913,10 +993,42 @@
                                  Background="Transparent" BorderThickness="0" Padding="0"
                                  SelectionChanged="ModerationList_SelectionChanged"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Foreground" Value="{DynamicResource Theme.TextPrimary}"/>
+                                    <Setter Property="Padding" Value="10,9"/>
+                                    <Setter Property="Margin" Value="0,0,0,6"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="EntryBorder"
+                                                        Background="{TemplateBinding Background}"
+                                                        CornerRadius="9" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="EntryBorder" Property="Background"
+                                                                Value="{DynamicResource Theme.SurfaceBackground}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="EntryBorder" Property="Background"
+                                                                Value="{DynamicResource Theme.Hover}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="8">
                                         <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Theme.TextPrimary}"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding AuthorLabel}" Foreground="{DynamicResource Theme.Muted}"
                                                    FontSize="9" Margin="0,4,0,0"/>

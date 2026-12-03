@@ -51,6 +51,7 @@ public partial class StoreView : UserControl
     private StoreProduct? _selectedMyScript;
     private StoreProduct? _selectedModerationScript;
     private StoreSocialSummary _storeSocialSummary = new(0, 0, 0, null);
+    private Guid? _editingStoreCommentId;
     private string _projectUrl = string.Empty;
     private string _publishableKey = string.Empty;
     private string? _loadError;
@@ -137,6 +138,7 @@ public partial class StoreView : UserControl
     {
         var product = _selectedProduct;
         var accessToken = _accessToken;
+        var editingCommentId = _editingStoreCommentId;
         var body = StoreCommentBox.Text;
         if (product is null || string.IsNullOrWhiteSpace(accessToken))
         {
@@ -154,24 +156,35 @@ public partial class StoreView : UserControl
         UpdateSocialControls();
         try
         {
-            await CreateStoreService().AddStoreScriptCommentAsync(accessToken, product.Id, body);
+            var service = CreateStoreService();
+            if (editingCommentId is { } commentId)
+            {
+                await service.UpdateStoreScriptCommentAsync(accessToken, commentId, body);
+            }
+            else
+            {
+                await service.AddStoreScriptCommentAsync(accessToken, product.Id, body);
+            }
+
             if (_selectedProduct?.Id != product.Id)
             {
                 return;
             }
 
+            _editingStoreCommentId = null;
             StoreCommentBox.Clear();
             AppNotificationService.Show(
-                UiPreferences.Get("StoreCommentPosted"),
+                UiPreferences.Get(editingCommentId.HasValue ? "StoreCommentUpdated" : "StoreCommentPosted"),
                 NotificationLevel.Success,
                 UiPreferences.Get("StoreDiscussionTitle"));
+            UpdateSocialControls();
             await LoadProductSocialAsync(product.Id);
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
             StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialActionFailed");
             AppNotificationService.Show(
-                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{exception.Message}",
+                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{GetStoreSocialFailureDetails(exception)}",
                 NotificationLevel.Error,
                 UiPreferences.Get("StoreDiscussionTitle"));
         }
@@ -180,6 +193,92 @@ public partial class StoreView : UserControl
             _isSocialBusy = false;
             UpdateSocialControls();
         }
+    }
+
+    private void EditStoreCommentButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSocialBusy
+            || sender is not FrameworkElement { DataContext: StoreComment comment }
+            || !comment.IsMine
+            || comment.UserId != _userId
+            || _selectedProduct is null
+            || string.IsNullOrWhiteSpace(_accessToken))
+        {
+            return;
+        }
+
+        _editingStoreCommentId = comment.Id;
+        StoreCommentBox.Text = comment.Body;
+        UpdateSocialControls();
+        StoreCommentBox.Focus();
+        StoreCommentBox.CaretIndex = StoreCommentBox.Text.Length;
+    }
+
+    private async void DeleteStoreCommentButton_Click(object sender, RoutedEventArgs e)
+    {
+        var accessToken = _accessToken;
+        if (_isSocialBusy
+            || sender is not FrameworkElement { DataContext: StoreComment comment }
+            || !comment.IsMine
+            || comment.UserId != _userId
+            || _selectedProduct is not { } product
+            || string.IsNullOrWhiteSpace(accessToken))
+        {
+            return;
+        }
+
+        var title = UiPreferences.Get("StoreDeleteCommentTitle");
+        var message = UiPreferences.Get("StoreConfirmDeleteComment");
+        var owner = Window.GetWindow(this);
+        if (AppDialogService.Confirm(owner, title, message) != AppDialogChoice.Yes)
+        {
+            return;
+        }
+
+        _isSocialBusy = true;
+        StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialSaving");
+        UpdateSocialControls();
+        try
+        {
+            await CreateStoreService().DeleteStoreScriptCommentAsync(accessToken, comment.Id);
+            if (_selectedProduct?.Id != product.Id)
+            {
+                return;
+            }
+
+            if (_editingStoreCommentId == comment.Id)
+            {
+                _editingStoreCommentId = null;
+                StoreCommentBox.Clear();
+            }
+
+            AppNotificationService.Show(
+                UiPreferences.Get("StoreCommentDeleted"),
+                NotificationLevel.Success,
+                UiPreferences.Get("StoreDiscussionTitle"));
+            UpdateSocialControls();
+            await LoadProductSocialAsync(product.Id);
+        }
+        catch (Exception exception) when (IsExpectedStoreFailure(exception))
+        {
+            StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialActionFailed");
+            AppNotificationService.Show(
+                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{GetStoreSocialFailureDetails(exception)}",
+                NotificationLevel.Error,
+                UiPreferences.Get("StoreDiscussionTitle"));
+        }
+        finally
+        {
+            _isSocialBusy = false;
+            UpdateSocialControls();
+        }
+    }
+
+    private void CancelStoreCommentEditButton_Click(object sender, RoutedEventArgs e)
+    {
+        _editingStoreCommentId = null;
+        StoreCommentBox.Clear();
+        UpdateSocialControls();
     }
 
     public void SetConnection(string projectUrl, string publishableKey)
@@ -316,7 +415,37 @@ public partial class StoreView : UserControl
                 .Select(group => group
                     .OrderByDescending(product => product.IsVerified)
                     .ThenByDescending(product => product.UpdatedAt)
-                    .First());
+                    .First())
+                .ToArray();
+            if (uniqueProducts.Length > 0)
+            {
+                try
+                {
+                    var likeCounts = await service.LoadStoreScriptLikeCountsAsync(
+                        uniqueProducts.Select(product => product.Id).ToArray(),
+                        cancellation.Token);
+                    foreach (var product in uniqueProducts)
+                    {
+                        if (likeCounts.TryGetValue(product.Id, out var likeCount))
+                        {
+                            product.LikeCount = likeCount;
+                        }
+                    }
+                }
+                catch (Exception exception) when (IsExpectedStoreFailure(exception))
+                {
+                    if (cancellation.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    AppNotificationService.Show(
+                        $"{UiPreferences.Get("StoreSocialLoadFailed")}\n\n{GetStoreSocialFailureDetails(exception)}",
+                        NotificationLevel.Warning,
+                        UiPreferences.Get("Store"));
+                }
+            }
+
             foreach (var product in uniqueProducts)
             {
                 _products.Add(product);
@@ -805,16 +934,26 @@ public partial class StoreView : UserControl
         SupabaseProfile profile)
     {
         var canManageRoles = await service.IsAppOwnerAsync(session.AccessToken);
+        var canModerateScripts = profile.RoleTag == "Admin"
+            && await service.IsStoreAdminAsync(session.AccessToken);
         _accessToken = session.AccessToken;
         _userId = session.UserId;
         _currentProfile = profile;
         _canManageRoles = canManageRoles;
-        _canModerateScripts = profile.RoleTag == "Admin";
+        _canModerateScripts = canModerateScripts;
         AuthSessionChanged?.Invoke(session);
         ClearPendingAdminMagicLink();
         SetAdminMagicLinkMode(false);
         AccountPasswordBox.Clear();
         UpdateAccountControls();
+        if (profile.RoleTag == "Admin" && !canModerateScripts)
+        {
+            AppNotificationService.Show(
+                UiPreferences.Get("ModerationEmailVerificationRequired"),
+                NotificationLevel.Warning,
+                UiPreferences.Get("ModerationTitle"));
+        }
+
         var returnToProduct = _returnToProductAfterAuth && _selectedProduct is not null;
         var installProductAfterAuth = _installProductAfterAuth && returnToProduct;
         _returnToProductAfterAuth = false;
@@ -1166,8 +1305,12 @@ public partial class StoreView : UserControl
         if (!_canModerateScripts || string.IsNullOrWhiteSpace(_accessToken))
         {
             AppNotificationService.Show(
-                UiPreferences.Get("AdminPanelForbidden"),
-                NotificationLevel.Error,
+                _currentProfile?.RoleTag == "Admin"
+                    ? UiPreferences.Get("ModerationEmailVerificationRequired")
+                    : UiPreferences.Get("AdminPanelForbidden"),
+                _currentProfile?.RoleTag == "Admin"
+                    ? NotificationLevel.Warning
+                    : NotificationLevel.Error,
                 UiPreferences.Get("ModerationTitle"));
             return;
         }
@@ -1283,9 +1426,35 @@ public partial class StoreView : UserControl
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
+            if (TryHandleStoreAdminAuthorizationFailure(exception))
+            {
+                return;
+            }
+
             ModerationStatusText.Text = $"{UiPreferences.Get("ModerationActionFailed")}\n{exception.Message}";
             SetModerationButtonsEnabled(_selectedModerationScript is not null);
         }
+    }
+
+    private bool TryHandleStoreAdminAuthorizationFailure(Exception exception)
+    {
+        if (!exception.Message.Contains(
+                "Only store administrators can",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        _canModerateScripts = false;
+        UpdateAccountControls();
+        var message = UiPreferences.Get("ModerationEmailVerificationRequired");
+        ModerationStatusText.Text = message;
+        AppNotificationService.Show(
+            message,
+            NotificationLevel.Warning,
+            UiPreferences.Get("ModerationTitle"));
+        SetModerationButtonsEnabled(false);
+        return true;
     }
 
     private async void DeleteStoreScriptButton_Click(object sender, RoutedEventArgs e)
@@ -1319,6 +1488,11 @@ public partial class StoreView : UserControl
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
+            if (TryHandleStoreAdminAuthorizationFailure(exception))
+            {
+                return;
+            }
+
             ModerationStatusText.Text = $"{UiPreferences.Get("ModerationActionFailed")}\n{exception.Message}";
             SetModerationButtonsEnabled(_selectedModerationScript is not null);
         }
@@ -1379,7 +1553,9 @@ public partial class StoreView : UserControl
         NotificationsButton.Visibility = isConfigured && isSignedIn
             ? Visibility.Visible
             : Visibility.Collapsed;
-        OpenModerationQueueButton.Visibility = isConfigured && isSignedIn && _canModerateScripts
+        OpenModerationQueueButton.Visibility = isConfigured
+            && isSignedIn
+            && _currentProfile?.RoleTag == "Admin"
             ? Visibility.Visible
             : Visibility.Collapsed;
         SignInButton.Visibility = isConfigured && !isSignedIn && !isAdminMagicLinkPending
@@ -1426,6 +1602,13 @@ public partial class StoreView : UserControl
     {
         _presenceTimer.Stop();
         NotificationsPopup.IsOpen = false;
+        _editingStoreCommentId = null;
+        StoreCommentBox.Clear();
+        for (var index = 0; index < _storeComments.Count; index++)
+        {
+            _storeComments[index] = _storeComments[index] with { IsMine = false };
+        }
+
         _accessToken = null;
         _userId = Guid.Empty;
         _currentProfile = null;
@@ -1559,6 +1742,13 @@ public partial class StoreView : UserControl
             or JsonException
             or InvalidDataException
             or ArgumentException;
+    }
+
+    private static string GetStoreSocialFailureDetails(Exception exception)
+    {
+        return exception.Message.Contains("PGRST202", StringComparison.Ordinal)
+            ? UiPreferences.Get("StoreSocialSetupRequired")
+            : exception.Message;
     }
 
     private void CatalogBackButton_Click(object sender, RoutedEventArgs e)
@@ -1708,7 +1898,7 @@ public partial class StoreView : UserControl
         ProfileSignOutButton.Visibility = isOwnProfile && !string.IsNullOrWhiteSpace(_accessToken)
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ProfileModerationButton.Visibility = isOwnProfile && _canModerateScripts
+        ProfileModerationButton.Visibility = isOwnProfile && _currentProfile?.RoleTag == "Admin"
             ? Visibility.Visible
             : Visibility.Collapsed;
         ProfilePublishedCountText.Text = "—";
@@ -1720,8 +1910,9 @@ public partial class StoreView : UserControl
         try
         {
             var service = CreateStoreService();
-            var profileTask = isOwnProfile && !string.IsNullOrWhiteSpace(_accessToken)
-                ? service.LoadProfileAsync(_accessToken, authorId)
+            var accessToken = _accessToken;
+            var profileTask = isOwnProfile && !string.IsNullOrWhiteSpace(accessToken)
+                ? service.LoadProfileAsync(accessToken, authorId)
                 : service.LoadPublicProfileAsync(authorId);
             var productsTask = service.LoadPublicAuthorScriptsAsync(authorId);
             await Task.WhenAll(profileTask, productsTask);
@@ -1730,7 +1921,7 @@ public partial class StoreView : UserControl
             if (isOwnProfile)
             {
                 _currentProfile = profile;
-                _canModerateScripts = profile.RoleTag == "Admin";
+                _canModerateScripts = profile.RoleTag == "Admin" && _canModerateScripts;
                 UpdateAccountControls();
             }
 
@@ -1796,7 +1987,7 @@ public partial class StoreView : UserControl
         {
             var fileInfo = new FileInfo(dialog.FileName);
             if (fileInfo.Length > 2 * 1024 * 1024
-                || !AvatarContentTypes.TryGetValue(fileInfo.Extension, out var contentType))
+                || !AvatarContentTypes.ContainsKey(fileInfo.Extension))
             {
                 ProfileEditStatusText.Text = UiPreferences.Get("AvatarInvalid");
                 return;
@@ -1810,10 +2001,22 @@ public partial class StoreView : UserControl
             }
 
             var image = CreateBitmapFrame(bytes);
-            _pendingAvatarBytes = bytes;
-            _pendingAvatarContentType = contentType;
+            var cropDialog = new AvatarCropWindow(image)
+            {
+                Owner = Window.GetWindow(this)
+            };
+            if (cropDialog.ShowDialog() != true || cropDialog.CroppedAvatarBytes is not { Length: > 0 } croppedBytes)
+            {
+                return;
+            }
+
+            _pendingAvatarBytes = croppedBytes;
+            _pendingAvatarContentType = "image/png";
             _removeAvatar = false;
-            SetAvatarBrush(EditAvatarEllipse, EditAvatarText, new ImageBrush(image));
+            SetAvatarBrush(
+                EditAvatarEllipse,
+                EditAvatarText,
+                new ImageBrush(CreateBitmapFrame(croppedBytes)) { Stretch = Stretch.UniformToFill });
             ProfileEditStatusText.Text = string.Empty;
         }
         catch (Exception exception) when (
@@ -1901,7 +2104,7 @@ public partial class StoreView : UserControl
 
             var refreshedProfile = await service.LoadProfileAsync(_accessToken, _userId);
             _currentProfile = refreshedProfile;
-            _canModerateScripts = refreshedProfile.RoleTag == "Admin";
+            _canModerateScripts = refreshedProfile.RoleTag == "Admin" && _canModerateScripts;
             _pendingAvatarBytes = null;
             _pendingAvatarContentType = null;
             _removeAvatar = false;
@@ -1989,8 +2192,9 @@ public partial class StoreView : UserControl
 
     private async void ApplyAdminRoleButton_Click(object sender, RoutedEventArgs e)
     {
+        var accessToken = _accessToken;
         if (!_canManageRoles
-            || string.IsNullOrWhiteSpace(_accessToken)
+            || string.IsNullOrWhiteSpace(accessToken)
             || AdminUserBox.SelectedItem is not SupabaseProfile profile
             || AdminRoleBox.SelectedItem is not ComboBoxItem { Tag: string role })
         {
@@ -2001,7 +2205,8 @@ public partial class StoreView : UserControl
         ApplyAdminRoleButton.IsEnabled = false;
         try
         {
-            await CreateStoreService().SetProfileRoleAsync(_accessToken, profile.UserId, role);
+            var service = CreateStoreService();
+            await service.SetProfileRoleAsync(accessToken, profile.UserId, role);
             AppNotificationService.Show(
                 UiPreferences.Get("AdminRoleSaved"),
                 NotificationLevel.Success,
@@ -2009,10 +2214,11 @@ public partial class StoreView : UserControl
             await OpenAdminPanelAsync();
             if (profile.UserId == _userId)
             {
-                var refreshedProfile = await CreateStoreService().LoadProfileAsync(_accessToken, _userId);
+                var refreshedProfile = await service.LoadProfileAsync(accessToken, _userId);
                 _currentProfile = refreshedProfile;
-                _canModerateScripts = refreshedProfile.RoleTag == "Admin";
-                _canManageRoles = await CreateStoreService().IsAppOwnerAsync(_accessToken);
+                _canModerateScripts = refreshedProfile.RoleTag == "Admin"
+                    && await service.IsStoreAdminAsync(accessToken);
+                _canManageRoles = await service.IsAppOwnerAsync(accessToken);
                 UpdateAccountControls();
             }
         }
@@ -2087,7 +2293,7 @@ public partial class StoreView : UserControl
         ProfileSignOutButton.Visibility = _profileIsOwn && !string.IsNullOrWhiteSpace(_accessToken)
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ProfileModerationButton.Visibility = _profileIsOwn && _canModerateScripts
+        ProfileModerationButton.Visibility = _profileIsOwn && profile.RoleTag == "Admin"
             ? Visibility.Visible
             : Visibility.Collapsed;
         ProfileAdminButton.Visibility = _profileIsOwn && _canManageRoles
@@ -2320,6 +2526,8 @@ public partial class StoreView : UserControl
     {
         _selectedProduct = product;
         _storeSocialSummary = new StoreSocialSummary(0, 0, 0, null);
+        _editingStoreCommentId = null;
+        StoreCommentBox.Clear();
         _storeComments.Clear();
         ProductNameText.Text = product.Name;
         AuthorProfileButton.Content =
@@ -2358,10 +2566,20 @@ public partial class StoreView : UserControl
             }
 
             _storeSocialSummary = await summaryTask;
+            if (_selectedProduct is not null)
+            {
+                _selectedProduct.LikeCount = _storeSocialSummary.LikeCount;
+                ProductCards.Items.Refresh();
+            }
+
             _storeComments.Clear();
+            var viewerId = _userId;
             foreach (var comment in await commentsTask)
             {
-                _storeComments.Add(comment);
+                _storeComments.Add(comment with
+                {
+                    IsMine = viewerId != Guid.Empty && comment.UserId == viewerId
+                });
             }
 
             StoreSocialStatusText.Text = string.Empty;
@@ -2376,7 +2594,7 @@ public partial class StoreView : UserControl
 
             StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialLoadFailed");
             AppNotificationService.Show(
-                $"{UiPreferences.Get("StoreSocialLoadFailed")}\n\n{exception.Message}",
+                $"{UiPreferences.Get("StoreSocialLoadFailed")}\n\n{GetStoreSocialFailureDetails(exception)}",
                 NotificationLevel.Warning,
                 UiPreferences.Get("StoreDiscussionTitle"));
         }
@@ -2423,7 +2641,7 @@ public partial class StoreView : UserControl
         {
             StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialActionFailed");
             AppNotificationService.Show(
-                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{exception.Message}",
+                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{GetStoreSocialFailureDetails(exception)}",
                 NotificationLevel.Error,
                 UiPreferences.Get("StoreDiscussionTitle"));
         }
@@ -2445,6 +2663,15 @@ public partial class StoreView : UserControl
         StoreCommentEditor.Visibility = isConfigured && isSignedIn
             ? Visibility.Visible
             : Visibility.Collapsed;
+        var editingComment = _editingStoreCommentId.HasValue;
+        StoreCommentPromptText.Text = UiPreferences.Get(
+            editingComment ? "StoreCommentEditPrompt" : "StoreCommentPrompt");
+        PostStoreCommentButton.Content = UiPreferences.Get(
+            editingComment ? "StoreCommentSave" : "StorePostComment");
+        CancelStoreCommentEditButton.Visibility = editingComment
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        CancelStoreCommentEditButton.IsEnabled = isSignedIn && !_isSocialBusy;
         StoreLikeButton.IsEnabled = isConfigured && !_isSocialBusy;
         StoreDislikeButton.IsEnabled = isConfigured && !_isSocialBusy;
         PostStoreCommentButton.IsEnabled = isConfigured && isSignedIn && !_isSocialBusy;

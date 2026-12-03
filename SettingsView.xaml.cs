@@ -17,7 +17,9 @@ public partial class SettingsView : UserControl
     public event Action? BackRequested;
     public event Action<string, string>? PreferencesChanged;
     public event Action<bool>? UpdateSettingsChanged;
+    public event Action<bool>? RunScriptsAsAdministratorChanged;
     private bool _isSettingPreferences;
+    private bool _isSettingRunScriptsAsAdministrator;
 
     public SettingsView()
     {
@@ -49,6 +51,19 @@ public partial class SettingsView : UserControl
     public void SetUpdateSettings(bool checksEnabled)
     {
         UpdateChecksBox.IsChecked = checksEnabled;
+    }
+
+    public void SetRunScriptsAsAdministrator(bool enabled)
+    {
+        _isSettingRunScriptsAsAdministrator = true;
+        try
+        {
+            RunScriptsAsAdministratorBox.IsChecked = enabled;
+        }
+        finally
+        {
+            _isSettingRunScriptsAsAdministrator = false;
+        }
     }
 
     public void RefreshLocalizedState()
@@ -90,6 +105,16 @@ public partial class SettingsView : UserControl
         }
 
         UpdateSettingsChanged?.Invoke(UpdateChecksBox.IsChecked == true);
+    }
+
+    private void RunScriptsAsAdministratorPreferenceChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized || _isSettingRunScriptsAsAdministrator)
+        {
+            return;
+        }
+
+        RunScriptsAsAdministratorChanged?.Invoke(RunScriptsAsAdministratorBox.IsChecked == true);
     }
 
     private async void CheckAppUpdateButton_Click(object sender, RoutedEventArgs e)

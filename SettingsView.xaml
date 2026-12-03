@@ -112,6 +112,22 @@
                 <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
                         BorderThickness="1" CornerRadius="12" Padding="17" Margin="0,0,0,12">
                     <StackPanel>
+                        <TextBlock Text="{DynamicResource Text.ScriptExecution}" FontSize="14" FontWeight="SemiBold"/>
+                        <CheckBox x:Name="RunScriptsAsAdministratorBox"
+                                  Content="{DynamicResource Text.RunScriptsAsAdministrator}"
+                                  Foreground="{DynamicResource Theme.TextPrimary}"
+                                  Margin="0,12,0,0"
+                                  Checked="RunScriptsAsAdministratorPreferenceChanged"
+                                  Unchecked="RunScriptsAsAdministratorPreferenceChanged"/>
+                        <TextBlock Text="{DynamicResource Text.RunScriptsAsAdministratorHelp}"
+                                   Foreground="{DynamicResource Theme.Muted}"
+                                   FontSize="10" TextWrapping="Wrap" Margin="22,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                        BorderThickness="1" CornerRadius="12" Padding="17" Margin="0,0,0,12">
+                    <StackPanel>
                         <TextBlock Text="{DynamicResource Text.Folders}" FontSize="14" FontWeight="SemiBold"/>
                         <TextBlock Text="{DynamicResource Text.ScriptsFolder}" Foreground="{DynamicResource Theme.Muted}" FontSize="11" Margin="0,15,0,6"/>
                         <DockPanel>

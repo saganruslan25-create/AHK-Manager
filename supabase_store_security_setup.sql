@@ -17,6 +17,14 @@ begin
 end;
 $$;
 
+drop policy if exists "Users can view their own profile avatar objects" on storage.objects;
+create policy "Users can view their own profile avatar objects"
+    on storage.objects for select to authenticated
+    using (
+        bucket_id = 'profile-avatars'
+        and (storage.foldername(name))[1] = auth.uid()::text
+    );
+
 create table if not exists public.admin_verified_sessions (
     session_id uuid primary key,
     user_id uuid not null references auth.users (id) on delete cascade,
@@ -548,11 +556,47 @@ as $$
     );
 $$;
 
+create or replace function public.get_store_script_social_counts(target_script_ids uuid[])
+returns table (
+    script_id uuid,
+    like_count bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+    if target_script_ids is null
+        or cardinality(target_script_ids) = 0
+        or cardinality(target_script_ids) > 100
+        or array_position(target_script_ids, null) is not null then
+        raise exception 'Provide between 1 and 100 valid script ids.';
+    end if;
+
+    return query
+    select requested.script_id, count(r.script_id)::bigint
+    from (
+        select distinct unnest(target_script_ids) as script_id
+    ) requested
+    join public.store_scripts s
+      on s.id = requested.script_id
+     and s.moderation_status = 'approved'
+    left join public.store_script_reactions r
+      on r.script_id = s.id
+     and r.reaction = 1
+    group by requested.script_id;
+end;
+$$;
+
+drop function if exists public.load_store_script_comments(uuid);
 create or replace function public.load_store_script_comments(target_script_id uuid)
 returns table (
     id uuid,
     user_id uuid,
     username text,
+    avatar_path text,
+    avatar_updated_at timestamptz,
     body text,
     created_at timestamptz
 )
@@ -561,7 +605,13 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-    select c.id, c.user_id, coalesce(p.username, 'Player'), c.body, c.created_at
+    select c.id,
+           c.user_id,
+           coalesce(p.username, 'Player'),
+           p.avatar_path,
+           p.updated_at,
+           c.body,
+           c.created_at
     from public.store_script_comments c
     left join public.profiles p on p.id = c.user_id
     where c.script_id = target_script_id
@@ -575,6 +625,8 @@ as $$
     limit 100;
 $$;
 
+drop function if exists public.add_store_script_comment(uuid, text);
+drop function if exists public.add_store_script_comment(text, uuid);
 create or replace function public.add_store_script_comment(
     target_script_id uuid,
     comment_body text
@@ -608,6 +660,74 @@ begin
 end;
 $$;
 
+create or replace function public.update_store_script_comment(
+    target_comment_id uuid,
+    comment_body text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+    if auth.uid() is null then
+        raise exception 'Authentication is required.';
+    end if;
+    if comment_body is null
+        or char_length(btrim(comment_body)) not between 1 and 1000
+        or octet_length(convert_to(comment_body, 'UTF8')) > 4000
+        or length(regexp_replace(comment_body, '[[:space:]]', '', 'g')) = 0 then
+        raise exception 'Comment must contain 1 to 1000 non-whitespace characters.';
+    end if;
+
+    update public.store_script_comments c
+    set body = btrim(comment_body)
+    where c.id = target_comment_id
+      and c.user_id = auth.uid()
+      and exists (
+          select 1
+          from public.store_scripts s
+          where s.id = c.script_id
+            and s.moderation_status = 'approved'
+      );
+
+    if not found then
+        raise exception 'Comment not found or not editable.';
+    end if;
+end;
+$$;
+
+create or replace function public.delete_store_script_comment(target_comment_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+    if auth.uid() is null then
+        raise exception 'Authentication is required.';
+    end if;
+
+    delete from public.store_script_comments c
+    where c.id = target_comment_id
+      and c.user_id = auth.uid()
+      and exists (
+          select 1
+          from public.store_scripts s
+          where s.id = c.script_id
+            and s.moderation_status = 'approved'
+      );
+
+    if not found then
+        raise exception 'Comment not found or not deletable.';
+    end if;
+end;
+$$;
+
+drop function if exists public.set_store_script_reaction(uuid, smallint);
+drop function if exists public.set_store_script_reaction(smallint, uuid);
+drop function if exists public.set_store_script_reaction(uuid, integer);
+drop function if exists public.set_store_script_reaction(integer, uuid);
 create or replace function public.set_store_script_reaction(
     target_script_id uuid,
     reaction_value smallint
@@ -648,12 +768,18 @@ end;
 $$;
 
 revoke all on function public.get_store_script_social_summary(uuid) from public, anon, authenticated;
+revoke all on function public.get_store_script_social_counts(uuid[]) from public, anon, authenticated;
 revoke all on function public.load_store_script_comments(uuid) from public, anon, authenticated;
 revoke all on function public.add_store_script_comment(uuid, text) from public, anon, authenticated;
+revoke all on function public.update_store_script_comment(uuid, text) from public, anon, authenticated;
+revoke all on function public.delete_store_script_comment(uuid) from public, anon, authenticated;
 revoke all on function public.set_store_script_reaction(uuid, smallint) from public, anon, authenticated;
 grant execute on function public.get_store_script_social_summary(uuid) to anon, authenticated;
+grant execute on function public.get_store_script_social_counts(uuid[]) to anon, authenticated;
 grant execute on function public.load_store_script_comments(uuid) to anon, authenticated;
 grant execute on function public.add_store_script_comment(uuid, text) to authenticated;
+grant execute on function public.update_store_script_comment(uuid, text) to authenticated;
+grant execute on function public.delete_store_script_comment(uuid) to authenticated;
 grant execute on function public.set_store_script_reaction(uuid, smallint) to authenticated;
 
 notify pgrst, 'reload schema';

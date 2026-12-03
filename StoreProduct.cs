@@ -13,6 +13,7 @@ public sealed class StoreProduct
     public string Code { get; init; } = string.Empty;
     public bool IsVerified { get; init; }
     public string ModerationStatus { get; init; } = "pending";
+    public long LikeCount { get; set; }
 
     public string Version => UiPreferences.Get(VersionKey);
     public string VerificationLabel => UiPreferences.Get(IsVerified ? "VerifiedLabel" : "UnverifiedLabel");
@@ -43,8 +44,15 @@ public sealed record StoreComment(
     Guid UserId,
     string Username,
     string Body,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    Uri? AvatarUri)
 {
+    public bool IsMine { get; init; }
+
+    public string AvatarInitial => string.IsNullOrWhiteSpace(Username)
+        ? "?"
+        : Username[..1].ToUpperInvariant();
+
     public string CreatedAtLabel => CreatedAt.ToLocalTime().ToString("g");
 }
 

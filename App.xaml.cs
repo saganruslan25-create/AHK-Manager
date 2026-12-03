@@ -40,11 +40,10 @@ public partial class App : Application
             or System.Security.SecurityException
             or InvalidOperationException)
         {
-            MessageBox.Show(
-                $"Не удалось зарегистрировать обработчик ссылок входа:\n{exception.Message}",
+            AppDialogService.Alert(
+                null,
                 "AHK Manager",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Не удалось зарегистрировать обработчик ссылок входа:\n{exception.Message}");
             Shutdown(-1);
             return;
         }
@@ -54,11 +53,10 @@ public partial class App : Application
         {
             if (startupAuthCallback is not null)
             {
-                MessageBox.Show(
-                    "Не удалось передать ссылку входа уже запущенному AHK Manager. Оставь приложение открытым и открой ссылку из письма ещё раз.",
+                AppDialogService.Alert(
+                    null,
                     "AHK Manager",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                    "Не удалось передать ссылку входа уже запущенному AHK Manager. Оставь приложение открытым и открой ссылку из письма ещё раз.");
             }
 
             Shutdown();
@@ -132,12 +130,10 @@ public partial class App : Application
             }
 
             splash.SetProgress(100, "Не вдалося запустити застосунок");
-            MessageBox.Show(
+            AppDialogService.Alert(
                 splash,
-                exception.Message,
                 "AHK Manager",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                exception.Message);
             Shutdown(-1);
         }
     }

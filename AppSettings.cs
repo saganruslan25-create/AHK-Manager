@@ -18,6 +18,7 @@ public sealed class AppSettings
 
     public string Language { get; set; } = "ru";
     public string Theme { get; set; } = "dark";
+    public bool RunScriptsAsAdministrator { get; set; }
     [JsonIgnore]
     public string SupabaseProjectUrl { get; set; } = string.Empty;
     [JsonIgnore]
