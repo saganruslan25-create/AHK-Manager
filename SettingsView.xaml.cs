@@ -6,6 +6,7 @@ using System.Security;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Navigation;
 using Microsoft.Win32;
 
 namespace AHKManager;
@@ -15,7 +16,7 @@ public partial class SettingsView : UserControl
     public event Action<string>? ScriptsFolderChangeRequested;
     public event Action? BackRequested;
     public event Action<string, string>? PreferencesChanged;
-    public event Action<string, bool>? UpdateSettingsChanged;
+    public event Action<bool>? UpdateSettingsChanged;
     private bool _isSettingPreferences;
 
     public SettingsView()
@@ -45,15 +46,21 @@ public partial class SettingsView : UserControl
         }
     }
 
-    public void SetUpdateSettings(string manifestUrl, bool checksEnabled)
+    public void SetUpdateSettings(bool checksEnabled)
     {
-        UpdateManifestUrlBox.Text = manifestUrl;
         UpdateChecksBox.IsChecked = checksEnabled;
     }
 
     public void RefreshLocalizedState()
     {
-        AppVersionText.Text = $"{UiPreferences.Get("InstalledVersion")} {AutoHotkeyService.GetApplicationVersion() ?? UiPreferences.Get("Unknown")}";
+        var applicationVersion = typeof(SettingsView).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), inherit: false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()
+            ?.InformationalVersion
+            ?? AutoHotkeyService.GetApplicationVersion()
+            ?? UiPreferences.Get("Unknown");
+        AppVersionText.Text = $"{UiPreferences.Get("InstalledVersion")} {applicationVersion}";
         RefreshInstallationLabels();
         RuntimeStatusText.Text = UiPreferences.Get("Ready");
     }
@@ -82,26 +89,17 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        UpdateSettingsChanged?.Invoke(
-            UpdateManifestUrlBox.Text.Trim(),
-            UpdateChecksBox.IsChecked == true);
+        UpdateSettingsChanged?.Invoke(UpdateChecksBox.IsChecked == true);
     }
 
     private async void CheckAppUpdateButton_Click(object sender, RoutedEventArgs e)
     {
         var button = (Button)sender;
-        var manifestUrl = UpdateManifestUrlBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(manifestUrl))
-        {
-            AppUpdateStatusText.Text = UiPreferences.Get("AppUpdateUrlMissing");
-            return;
-        }
-
         button.IsEnabled = false;
         AppUpdateStatusText.Text = UiPreferences.Get("AppUpdateChecking");
         try
         {
-            var update = await AppUpdateService.CheckAsync(manifestUrl);
+            var update = await AppUpdateService.CheckAsync(AppSettings.DefaultUpdateManifestUrl);
             if (update is null)
             {
                 AppUpdateStatusText.Text = UiPreferences.Get("AppUpdateCurrent");
@@ -153,6 +151,23 @@ public partial class SettingsView : UserControl
         {
             button.IsEnabled = true;
         }
+    }
+
+    private void LatestReleaseHyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (
+            exception is System.ComponentModel.Win32Exception
+            or InvalidOperationException
+            or System.Security.SecurityException)
+        {
+            ShowError(UiPreferences.Get("AppUpdateLinkFailed"), exception);
+        }
+
+        e.Handled = true;
     }
 
     private void BackButton_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke();

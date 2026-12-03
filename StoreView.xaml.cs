@@ -36,6 +36,7 @@ public partial class StoreView : UserControl
     private readonly ObservableCollection<StoreProduct> _myScripts = [];
     private readonly ObservableCollection<StoreProduct> _moderationScripts = [];
     private readonly ObservableCollection<StoreNotification> _notifications = [];
+    private readonly ObservableCollection<StoreComment> _storeComments = [];
     private readonly DispatcherTimer _presenceTimer = new()
     {
         Interval = TimeSpan.FromSeconds(30)
@@ -49,6 +50,7 @@ public partial class StoreView : UserControl
     private StoreProduct? _selectedProduct;
     private StoreProduct? _selectedMyScript;
     private StoreProduct? _selectedModerationScript;
+    private StoreSocialSummary _storeSocialSummary = new(0, 0, 0, null);
     private string _projectUrl = string.Empty;
     private string _publishableKey = string.Empty;
     private string? _loadError;
@@ -68,6 +70,9 @@ public partial class StoreView : UserControl
     private string? _pendingAvatarContentType;
     private bool _removeAvatar;
     private bool _isLoading;
+    private bool _isSocialBusy;
+    private bool _returnToProductAfterAuth;
+    private bool _installProductAfterAuth;
     private bool _presenceFailureNotified;
     private string _presenceActivity = "store";
     private Guid _profilePresenceUserId;
@@ -93,6 +98,7 @@ public partial class StoreView : UserControl
         MyScriptsList.ItemsSource = _myScripts;
         ModerationList.ItemsSource = _moderationScripts;
         NotificationsList.ItemsSource = _notifications;
+        StoreCommentsList.ItemsSource = _storeComments;
         ShowContentView(CatalogView, showSearch: true);
         UpdateAccountControls();
         UpdateCatalogSummary();
@@ -104,6 +110,75 @@ public partial class StoreView : UserControl
         if (!string.IsNullOrWhiteSpace(_accessToken))
         {
             _ = RefreshPresenceAsync();
+        }
+    }
+
+    private void StoreSocialSignInButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowAccountView(register: false, returnToProductAfterAuth: true);
+    }
+
+    private void StoreSocialRegisterButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowAccountView(register: true, returnToProductAfterAuth: true);
+    }
+
+    private async void StoreLikeButton_Click(object sender, RoutedEventArgs e)
+    {
+        await SetStoreReactionAsync(1);
+    }
+
+    private async void StoreDislikeButton_Click(object sender, RoutedEventArgs e)
+    {
+        await SetStoreReactionAsync(-1);
+    }
+
+    private async void PostStoreCommentButton_Click(object sender, RoutedEventArgs e)
+    {
+        var product = _selectedProduct;
+        var accessToken = _accessToken;
+        var body = StoreCommentBox.Text;
+        if (product is null || string.IsNullOrWhiteSpace(accessToken))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(body) || body.Trim().Length > 1000)
+        {
+            StoreSocialStatusText.Text = UiPreferences.Get("StoreCommentInvalid");
+            return;
+        }
+
+        _isSocialBusy = true;
+        StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialSaving");
+        UpdateSocialControls();
+        try
+        {
+            await CreateStoreService().AddStoreScriptCommentAsync(accessToken, product.Id, body);
+            if (_selectedProduct?.Id != product.Id)
+            {
+                return;
+            }
+
+            StoreCommentBox.Clear();
+            AppNotificationService.Show(
+                UiPreferences.Get("StoreCommentPosted"),
+                NotificationLevel.Success,
+                UiPreferences.Get("StoreDiscussionTitle"));
+            await LoadProductSocialAsync(product.Id);
+        }
+        catch (Exception exception) when (IsExpectedStoreFailure(exception))
+        {
+            StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialActionFailed");
+            AppNotificationService.Show(
+                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{exception.Message}",
+                NotificationLevel.Error,
+                UiPreferences.Get("StoreDiscussionTitle"));
+        }
+        finally
+        {
+            _isSocialBusy = false;
+            UpdateSocialControls();
         }
     }
 
@@ -416,7 +491,12 @@ public partial class StoreView : UserControl
         ClearPendingAdminMagicLink();
         SetAdminMagicLinkMode(false);
         UpdateAccountControls();
-        ShowContentView(CatalogView, showSearch: true);
+        var returnToProduct = _returnToProductAfterAuth && _selectedProduct is not null;
+        _returnToProductAfterAuth = false;
+        _installProductAfterAuth = false;
+        ShowContentView(
+            returnToProduct ? ProductDetailsView : CatalogView,
+            showSearch: !returnToProduct);
     }
 
     private void PublishScriptButton_Click(object sender, RoutedEventArgs e)
@@ -449,7 +529,7 @@ public partial class StoreView : UserControl
     {
         if (AccountUsernamePanel.Visibility != Visibility.Visible)
         {
-            ShowAccountView(register: true);
+            ShowAccountView(register: true, returnToProductAfterAuth: _returnToProductAfterAuth);
             return;
         }
 
@@ -522,8 +602,12 @@ public partial class StoreView : UserControl
                 return;
             }
 
+            var returnToProduct = _returnToProductAfterAuth && _selectedProduct is not null;
             await CompleteAuthenticatedSessionAsync(service, session, profile);
-            await RefreshCatalogAsync();
+            if (!returnToProduct)
+            {
+                await RefreshCatalogAsync();
+            }
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
@@ -600,8 +684,12 @@ public partial class StoreView : UserControl
             }
 
             var profile = await service.LoadProfileAsync(session.AccessToken, session.UserId);
+            var returnToProduct = _returnToProductAfterAuth && _selectedProduct is not null;
             await CompleteAuthenticatedSessionAsync(service, session, profile);
-            await RefreshCatalogAsync();
+            if (!returnToProduct)
+            {
+                await RefreshCatalogAsync();
+            }
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
@@ -727,7 +815,21 @@ public partial class StoreView : UserControl
         SetAdminMagicLinkMode(false);
         AccountPasswordBox.Clear();
         UpdateAccountControls();
-        ShowContentView(CatalogView, showSearch: true);
+        var returnToProduct = _returnToProductAfterAuth && _selectedProduct is not null;
+        var installProductAfterAuth = _installProductAfterAuth && returnToProduct;
+        _returnToProductAfterAuth = false;
+        _installProductAfterAuth = false;
+        ShowContentView(
+            returnToProduct ? ProductDetailsView : CatalogView,
+            showSearch: !returnToProduct);
+        if (returnToProduct)
+        {
+            await LoadProductSocialAsync(_selectedProduct!.Id);
+        }
+        if (installProductAfterAuth)
+        {
+            InstallRequested?.Invoke(_selectedProduct!);
+        }
         await RefreshNotificationsAsync(showInView: false);
     }
 
@@ -1242,8 +1344,13 @@ public partial class StoreView : UserControl
         UpdateCatalogSummary();
     }
 
-    private void ShowAccountView(bool register)
+    private void ShowAccountView(
+        bool register,
+        bool returnToProductAfterAuth = false,
+        bool installProductAfterAuth = false)
     {
+        _returnToProductAfterAuth = returnToProductAfterAuth;
+        _installProductAfterAuth = installProductAfterAuth && returnToProductAfterAuth;
         ClearPendingAdminMagicLink();
         SetAdminMagicLinkMode(false);
         AuthStatusText.Text = UiPreferences.Get("StoreAccountHelp");
@@ -1296,6 +1403,7 @@ public partial class StoreView : UserControl
         }
 
         UpdateProductManagementControls();
+        UpdateSocialControls();
         UpdateNotificationsButton();
         var signedInProfile = isConfigured && isSignedIn ? _currentProfile : null;
         var avatarUri = signedInProfile is not null && !string.IsNullOrWhiteSpace(signedInProfile.AvatarPath)
@@ -1323,6 +1431,9 @@ public partial class StoreView : UserControl
         _currentProfile = null;
         _canManageRoles = false;
         _canModerateScripts = false;
+        _returnToProductAfterAuth = false;
+        _installProductAfterAuth = false;
+        UpdateSocialControls();
         ClearPendingAdminMagicLink();
         SetAdminMagicLinkMode(false);
         _notifications.Clear();
@@ -1462,21 +1573,33 @@ public partial class StoreView : UserControl
         UpdateCatalogSummary();
     }
 
-    private void ProductCard_Click(object sender, RoutedEventArgs e)
+    private async void ProductCard_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: StoreProduct product })
         {
             ShowProduct(product);
             ShowContentView(ProductDetailsView, showSearch: false);
+            await LoadProductSocialAsync(product.Id);
         }
     }
 
     private void InstallProductButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedProduct is not null)
+        if (_selectedProduct is null)
         {
-            InstallRequested?.Invoke(_selectedProduct);
+            return;
         }
+
+        if (string.IsNullOrWhiteSpace(_accessToken))
+        {
+            ShowAccountView(
+                register: false,
+                returnToProductAfterAuth: true,
+                installProductAfterAuth: true);
+            return;
+        }
+
+        InstallRequested?.Invoke(_selectedProduct);
     }
 
     private async void EditProductButton_Click(object sender, RoutedEventArgs e)
@@ -2196,6 +2319,8 @@ public partial class StoreView : UserControl
     private void ShowProduct(StoreProduct product)
     {
         _selectedProduct = product;
+        _storeSocialSummary = new StoreSocialSummary(0, 0, 0, null);
+        _storeComments.Clear();
         ProductNameText.Text = product.Name;
         AuthorProfileButton.Content =
             $"{UiPreferences.Get("ViewAuthorProfile")} · {product.AuthorName ?? product.AuthorShortId}";
@@ -2205,8 +2330,140 @@ public partial class StoreView : UserControl
         UpdatedAtText.Text = product.UpdatedAt.ToString("d", CultureInfo.CurrentCulture);
         ProductTrustText.Text = product.VerificationLabel;
         CodePreviewBox.Text = product.Code;
+        StoreSocialStatusText.Text = string.Empty;
         InstallProductButton.IsEnabled = true;
         UpdateProductManagementControls();
+        UpdateSocialControls();
+    }
+
+    private async Task LoadProductSocialAsync(Guid scriptId)
+    {
+        if (_selectedProduct?.Id != scriptId)
+        {
+            return;
+        }
+
+        _isSocialBusy = true;
+        StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialLoading");
+        UpdateSocialControls();
+        try
+        {
+            var service = CreateStoreService();
+            var summaryTask = service.LoadStoreScriptSocialSummaryAsync(scriptId, _accessToken);
+            var commentsTask = service.LoadStoreScriptCommentsAsync(scriptId, _accessToken);
+            await Task.WhenAll(summaryTask, commentsTask);
+            if (_selectedProduct?.Id != scriptId)
+            {
+                return;
+            }
+
+            _storeSocialSummary = await summaryTask;
+            _storeComments.Clear();
+            foreach (var comment in await commentsTask)
+            {
+                _storeComments.Add(comment);
+            }
+
+            StoreSocialStatusText.Text = string.Empty;
+            UpdateSocialControls();
+        }
+        catch (Exception exception) when (IsExpectedStoreFailure(exception))
+        {
+            if (_selectedProduct?.Id != scriptId)
+            {
+                return;
+            }
+
+            StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialLoadFailed");
+            AppNotificationService.Show(
+                $"{UiPreferences.Get("StoreSocialLoadFailed")}\n\n{exception.Message}",
+                NotificationLevel.Warning,
+                UiPreferences.Get("StoreDiscussionTitle"));
+        }
+        finally
+        {
+            _isSocialBusy = false;
+            if (_selectedProduct?.Id == scriptId)
+            {
+                UpdateSocialControls();
+            }
+        }
+    }
+
+    private async Task SetStoreReactionAsync(short reactionValue)
+    {
+        var product = _selectedProduct;
+        var accessToken = _accessToken;
+        if (product is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            ShowAccountView(register: false, returnToProductAfterAuth: true);
+            return;
+        }
+
+        var reaction = _storeSocialSummary.MyReaction == reactionValue
+            ? (short)0
+            : reactionValue;
+        _isSocialBusy = true;
+        StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialSaving");
+        UpdateSocialControls();
+        try
+        {
+            await CreateStoreService().SetStoreScriptReactionAsync(
+                accessToken,
+                product.Id,
+                reaction);
+            await LoadProductSocialAsync(product.Id);
+        }
+        catch (Exception exception) when (IsExpectedStoreFailure(exception))
+        {
+            StoreSocialStatusText.Text = UiPreferences.Get("StoreSocialActionFailed");
+            AppNotificationService.Show(
+                $"{UiPreferences.Get("StoreSocialActionFailed")}\n\n{exception.Message}",
+                NotificationLevel.Error,
+                UiPreferences.Get("StoreDiscussionTitle"));
+        }
+        finally
+        {
+            _isSocialBusy = false;
+            UpdateSocialControls();
+        }
+    }
+
+    private void UpdateSocialControls()
+    {
+        var isConfigured = !string.IsNullOrWhiteSpace(_projectUrl)
+            && !string.IsNullOrWhiteSpace(_publishableKey);
+        var isSignedIn = !string.IsNullOrWhiteSpace(_accessToken);
+        StoreSocialAuthPrompt.Visibility = isConfigured && !isSignedIn
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        StoreCommentEditor.Visibility = isConfigured && isSignedIn
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        StoreLikeButton.IsEnabled = isConfigured && !_isSocialBusy;
+        StoreDislikeButton.IsEnabled = isConfigured && !_isSocialBusy;
+        PostStoreCommentButton.IsEnabled = isConfigured && isSignedIn && !_isSocialBusy;
+        StoreLikeButton.Style = (Style)FindResource(
+            _storeSocialSummary.MyReaction == 1 ? "ActionButton" : "QuietButton");
+        StoreDislikeButton.Style = (Style)FindResource(
+            _storeSocialSummary.MyReaction == -1 ? "ActionButton" : "QuietButton");
+        StoreCommentCountText.Text = string.Format(
+            CultureInfo.CurrentCulture,
+            UiPreferences.Get("StoreCommentCount"),
+            _storeSocialSummary.CommentCount);
+        StoreLikeCountText.Text = _storeSocialSummary.LikeCount.ToString(CultureInfo.CurrentCulture);
+        StoreDislikeCountText.Text = _storeSocialSummary.DislikeCount.ToString(CultureInfo.CurrentCulture);
+        StoreCommentsEmptyText.Visibility = _storeComments.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        StoreCommentsList.Visibility = _storeComments.Count == 0
+            ? Visibility.Collapsed
+            : Visibility.Visible;
     }
 
     private void UpdateCatalogSummary()

@@ -81,7 +81,10 @@ public sealed class AppSettings
             settings.ShortcutTemplates = "Ctrl+3";
         }
 
-        var migratedUpdateManifest = string.IsNullOrWhiteSpace(settings.UpdateManifestUrl);
+        var migratedUpdateManifest = !string.Equals(
+            settings.UpdateManifestUrl,
+            DefaultUpdateManifestUrl,
+            StringComparison.Ordinal);
         if (migratedUpdateManifest)
         {
             settings.UpdateManifestUrl = DefaultUpdateManifestUrl;

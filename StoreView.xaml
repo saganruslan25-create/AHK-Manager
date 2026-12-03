@@ -340,7 +340,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Tag="{Binding}" Style="{StaticResource ProductCardButton}"
-                                        Width="330" Height="228" Margin="7" Click="ProductCard_Click">
+                                        Width="300" Height="228" Margin="7" Click="ProductCard_Click">
                                     <Grid Margin="17">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
@@ -399,9 +399,11 @@
             </Grid.RowDefinitions>
             <Button Content="{DynamicResource Text.BackToCatalog}" Style="{StaticResource QuietButton}"
                     Click="CatalogBackButton_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
-            <Border Grid.Row="1" Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
-                    BorderThickness="1" CornerRadius="14" Padding="21">
-                <Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                            BorderThickness="1" CornerRadius="14" Padding="21">
+                        <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -485,8 +487,101 @@
                                     Style="{StaticResource ActionButton}" Click="InstallProductButton_Click"/>
                         </StackPanel>
                     </DockPanel>
-                </Grid>
-            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                            BorderThickness="1" CornerRadius="14" Padding="18" Margin="0,14,0,0">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Text.StoreDiscussionTitle}"
+                                               FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="StoreCommentCountText"
+                                               Foreground="{DynamicResource Theme.Muted}" FontSize="10" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button x:Name="StoreLikeButton" Style="{StaticResource QuietButton}"
+                                            Click="StoreLikeButton_Click" Margin="0,0,7,0" Padding="11,7">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Text.StoreLike}"/>
+                                            <TextBlock x:Name="StoreLikeCountText" Margin="6,0,0,0" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="StoreDislikeButton" Style="{StaticResource QuietButton}"
+                                            Click="StoreDislikeButton_Click" Padding="11,7">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Text.StoreDislike}"/>
+                                            <TextBlock x:Name="StoreDislikeCountText" Margin="6,0,0,0" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock x:Name="StoreSocialStatusText" Foreground="{DynamicResource Theme.Muted}"
+                                       FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+                            <StackPanel x:Name="StoreSocialAuthPrompt" Visibility="Collapsed" Margin="0,12,0,0">
+                                <TextBlock Text="{DynamicResource Text.StoreSocialAuthPrompt}"
+                                           Foreground="{DynamicResource Theme.TextSecondary}"
+                                           FontSize="11" TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="{DynamicResource Text.StoreSignIn}" Style="{StaticResource QuietButton}"
+                                            Click="StoreSocialSignInButton_Click" Padding="11,7" Margin="0,0,7,0"/>
+                                    <Button Content="{DynamicResource Text.StoreRegister}" Style="{StaticResource ActionButton}"
+                                            Click="StoreSocialRegisterButton_Click" Padding="11,7"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel x:Name="StoreCommentEditor" Visibility="Collapsed" Margin="0,12,0,0">
+                                <TextBlock Text="{DynamicResource Text.StoreCommentPrompt}"
+                                           Foreground="{DynamicResource Theme.TextSecondary}" FontSize="11" Margin="0,0,0,6"/>
+                                <TextBox x:Name="StoreCommentBox" MinHeight="76" MaxLength="1000"
+                                         AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto"
+                                         Background="{DynamicResource Theme.InputBackground}"
+                                         Foreground="{DynamicResource Theme.TextPrimary}"
+                                         BorderBrush="{DynamicResource Theme.Border}"
+                                         Padding="10,8"/>
+                                <Button x:Name="PostStoreCommentButton" Content="{DynamicResource Text.StorePostComment}"
+                                        Style="{StaticResource ActionButton}" Click="PostStoreCommentButton_Click"
+                                        HorizontalAlignment="Right" Margin="0,8,0,0" Padding="13,8"/>
+                            </StackPanel>
+
+                            <TextBlock x:Name="StoreCommentsEmptyText"
+                                       Text="{DynamicResource Text.StoreCommentsEmpty}"
+                                       Foreground="{DynamicResource Theme.Muted}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,14,0,0"/>
+                            <ItemsControl x:Name="StoreCommentsList" Margin="0,10,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource Theme.SurfaceBackground}"
+                                                BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                                CornerRadius="9" Padding="11" Margin="0,0,0,7">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Username}" FontSize="10"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource Theme.TextPrimary}"/>
+                                                    <TextBlock Text="{Binding CreatedAtLabel}" DockPanel.Dock="Right"
+                                                               FontSize="9" Foreground="{DynamicResource Theme.Muted}"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Body}" FontSize="11"
+                                                           Foreground="{DynamicResource Theme.TextSecondary}"
+                                                           TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
 
         <Grid x:Name="AccountView" Grid.Row="2" Visibility="Collapsed">

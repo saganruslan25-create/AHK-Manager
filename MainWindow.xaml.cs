@@ -98,11 +98,8 @@ public partial class MainWindow : Window
             TemplateBuilderPage.RefreshLocalizedState();
             SettingsPage.SetScriptsFolder(_settings.ScriptsFolder);
             SettingsPage.SetPreferences(_settings.Language, _settings.Theme);
-            SettingsPage.SetUpdateSettings(
-                _settings.UpdateManifestUrl,
-                _settings.UpdateChecksEnabled);
-            if (_settings.UpdateChecksEnabled
-                && !string.IsNullOrWhiteSpace(_settings.UpdateManifestUrl))
+            SettingsPage.SetUpdateSettings(_settings.UpdateChecksEnabled);
+            if (_settings.UpdateChecksEnabled)
             {
                 _ = CheckAppUpdateSilentlyAsync();
             }
@@ -670,7 +667,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var update = await AppUpdateService.CheckAsync(_settings.UpdateManifestUrl);
+            var update = await AppUpdateService.CheckAsync(AppSettings.DefaultUpdateManifestUrl);
             if (update is not null)
             {
                 AppNotificationService.Show(
@@ -1037,18 +1034,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplyUpdateSettings(string manifestUrl, bool checksEnabled)
+    private void ApplyUpdateSettings(bool checksEnabled)
     {
         var oldSettings = _settings;
         var updatedSettings = CopySettings(oldSettings);
-        updatedSettings.UpdateManifestUrl = manifestUrl;
+        updatedSettings.UpdateManifestUrl = AppSettings.DefaultUpdateManifestUrl;
         updatedSettings.UpdateChecksEnabled = checksEnabled;
 
         try
         {
             updatedSettings.Save();
             _settings = updatedSettings;
-            SettingsPage.SetUpdateSettings(manifestUrl, checksEnabled);
+            SettingsPage.SetUpdateSettings(checksEnabled);
         }
         catch (Exception exception) when (
             exception is IOException

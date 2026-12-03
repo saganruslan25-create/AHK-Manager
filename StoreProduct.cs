@@ -37,3 +37,19 @@ public sealed record StoreNotification(
     public bool IsUnread => ReadAt is null;
     public string ReadStatusLabel => UiPreferences.Get(IsUnread ? "NotificationUnread" : "NotificationRead");
 }
+
+public sealed record StoreComment(
+    Guid Id,
+    Guid UserId,
+    string Username,
+    string Body,
+    DateTimeOffset CreatedAt)
+{
+    public string CreatedAtLabel => CreatedAt.ToLocalTime().ToString("g");
+}
+
+public sealed record StoreSocialSummary(
+    long CommentCount,
+    long LikeCount,
+    long DislikeCount,
+    short? MyReaction);

@@ -1,5 +1,5 @@
 #define AppName "AHK Manager"
-#define AppVersion "0.1.0-beta.18"
+#define AppVersion "0.9.0-preview.1"
 #define AppPublisher "AHK Manager"
 #define AppExeName "AHKManager.exe"
 
@@ -17,7 +17,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#AppExeName}
 CloseApplications=yes
 OutputDir=bin\BetaInstaller
-OutputBaseFilename=AHKManager-Setup-{#AppVersion}
+OutputBaseFilename=AHKManager-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -26,7 +26,7 @@ WizardStyle=modern
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "bin\Beta18GitHubPublish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "bin\ReleasePublish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\ahkmanager-auth"; ValueType: string; ValueName: ""; ValueData: "URL:AHK Manager Authentication"; Flags: uninsdeletekey

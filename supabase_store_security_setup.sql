@@ -484,4 +484,176 @@ revoke all on function public.clear_my_presence() from public, anon;
 grant execute on function public.set_my_presence(text) to authenticated;
 grant execute on function public.clear_my_presence() to authenticated;
 
+create table if not exists public.store_script_comments (
+    id uuid primary key default gen_random_uuid(),
+    script_id uuid not null references public.store_scripts (id) on delete cascade,
+    user_id uuid not null references auth.users (id) on delete cascade,
+    body text not null,
+    created_at timestamptz not null default now(),
+    constraint store_script_comments_body_length check (
+        char_length(body) between 1 and 1000
+        and octet_length(convert_to(body, 'UTF8')) <= 4000
+        and length(regexp_replace(body, '[[:space:]]', '', 'g')) > 0
+    )
+);
+
+create index if not exists store_script_comments_script_created_idx
+    on public.store_script_comments (script_id, created_at desc);
+create index if not exists store_script_comments_user_created_idx
+    on public.store_script_comments (user_id, created_at desc);
+
+alter table public.store_script_comments enable row level security;
+revoke all on public.store_script_comments from public, anon, authenticated;
+
+create table if not exists public.store_script_reactions (
+    script_id uuid not null references public.store_scripts (id) on delete cascade,
+    user_id uuid not null references auth.users (id) on delete cascade,
+    reaction smallint not null check (reaction in (-1, 1)),
+    updated_at timestamptz not null default now(),
+    primary key (script_id, user_id)
+);
+
+create index if not exists store_script_reactions_script_reaction_idx
+    on public.store_script_reactions (script_id, reaction);
+
+alter table public.store_script_reactions enable row level security;
+revoke all on public.store_script_reactions from public, anon, authenticated;
+
+create or replace function public.get_store_script_social_summary(target_script_id uuid)
+returns table (
+    comment_count bigint,
+    like_count bigint,
+    dislike_count bigint,
+    my_reaction smallint
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+    select
+        (select count(*) from public.store_script_comments c
+         where c.script_id = target_script_id),
+        (select count(*) from public.store_script_reactions r
+         where r.script_id = target_script_id and r.reaction = 1),
+        (select count(*) from public.store_script_reactions r
+         where r.script_id = target_script_id and r.reaction = -1),
+        (select r.reaction from public.store_script_reactions r
+         where r.script_id = target_script_id and r.user_id = auth.uid())
+    where exists (
+        select 1
+        from public.store_scripts s
+        where s.id = target_script_id
+          and s.moderation_status = 'approved'
+    );
+$$;
+
+create or replace function public.load_store_script_comments(target_script_id uuid)
+returns table (
+    id uuid,
+    user_id uuid,
+    username text,
+    body text,
+    created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+    select c.id, c.user_id, coalesce(p.username, 'Player'), c.body, c.created_at
+    from public.store_script_comments c
+    left join public.profiles p on p.id = c.user_id
+    where c.script_id = target_script_id
+      and exists (
+          select 1
+          from public.store_scripts s
+          where s.id = target_script_id
+            and s.moderation_status = 'approved'
+      )
+    order by c.created_at desc, c.id desc
+    limit 100;
+$$;
+
+create or replace function public.add_store_script_comment(
+    target_script_id uuid,
+    comment_body text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+    if auth.uid() is null then
+        raise exception 'Authentication is required.';
+    end if;
+    if comment_body is null
+        or char_length(btrim(comment_body)) not between 1 and 1000
+        or octet_length(convert_to(comment_body, 'UTF8')) > 4000
+        or length(regexp_replace(comment_body, '[[:space:]]', '', 'g')) = 0 then
+        raise exception 'Comment must contain 1 to 1000 non-whitespace characters.';
+    end if;
+    if not exists (
+        select 1
+        from public.store_scripts
+        where id = target_script_id
+          and moderation_status = 'approved'
+    ) then
+        raise exception 'Approved script not found.';
+    end if;
+
+    insert into public.store_script_comments (script_id, user_id, body)
+    values (target_script_id, auth.uid(), btrim(comment_body));
+end;
+$$;
+
+create or replace function public.set_store_script_reaction(
+    target_script_id uuid,
+    reaction_value smallint
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+    if auth.uid() is null then
+        raise exception 'Authentication is required.';
+    end if;
+    if reaction_value is null or reaction_value not in (-1, 0, 1) then
+        raise exception 'Unsupported reaction.';
+    end if;
+    if not exists (
+        select 1
+        from public.store_scripts
+        where id = target_script_id
+          and moderation_status = 'approved'
+    ) then
+        raise exception 'Approved script not found.';
+    end if;
+
+    if reaction_value = 0 then
+        delete from public.store_script_reactions
+        where script_id = target_script_id
+          and user_id = auth.uid();
+    else
+        insert into public.store_script_reactions (script_id, user_id, reaction)
+        values (target_script_id, auth.uid(), reaction_value)
+        on conflict (script_id, user_id) do update
+        set reaction = excluded.reaction,
+            updated_at = now();
+    end if;
+end;
+$$;
+
+revoke all on function public.get_store_script_social_summary(uuid) from public, anon, authenticated;
+revoke all on function public.load_store_script_comments(uuid) from public, anon, authenticated;
+revoke all on function public.add_store_script_comment(uuid, text) from public, anon, authenticated;
+revoke all on function public.set_store_script_reaction(uuid, smallint) from public, anon, authenticated;
+grant execute on function public.get_store_script_social_summary(uuid) to anon, authenticated;
+grant execute on function public.load_store_script_comments(uuid) to anon, authenticated;
+grant execute on function public.add_store_script_comment(uuid, text) to authenticated;
+grant execute on function public.set_store_script_reaction(uuid, smallint) to authenticated;
+
 notify pgrst, 'reload schema';

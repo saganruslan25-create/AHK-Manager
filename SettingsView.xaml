@@ -193,10 +193,14 @@
                     <StackPanel>
                         <TextBlock Text="{DynamicResource Text.AppUpdates}" FontSize="14" FontWeight="SemiBold"/>
                         <TextBlock x:Name="AppVersionText" Foreground="{DynamicResource Theme.Muted}" FontSize="11" Margin="0,7,0,0"/>
-                        <TextBlock Text="{DynamicResource Text.AppUpdateHelp}"
-                                   Foreground="{DynamicResource Theme.Muted}" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                        <TextBox x:Name="UpdateManifestUrlBox" Style="{StaticResource PathBox}"
-                                 IsReadOnly="False" Margin="0,10,0,7"/>
+                        <TextBlock Foreground="{DynamicResource Theme.Muted}" FontSize="10"
+                                   TextWrapping="Wrap" Margin="0,5,0,0">
+                            <Run Text="{DynamicResource Text.AppUpdateHelp}"/>
+                            <Hyperlink NavigateUri="https://github.com/saganruslan25-create/AHK-Manager/releases/latest"
+                                       RequestNavigate="LatestReleaseHyperlink_RequestNavigate">
+                                <Run Text="{DynamicResource Text.LatestReleaseLink}"/>
+                            </Hyperlink>
+                        </TextBlock>
                         <CheckBox x:Name="UpdateChecksBox" Content="{DynamicResource Text.UpdateChecksEnabled}"
                                   Foreground="{DynamicResource Theme.TextPrimary}" Margin="0,4,0,4"
                                   Checked="UpdatePreferenceChanged" Unchecked="UpdatePreferenceChanged"/>
