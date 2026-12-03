@@ -1,0 +1,7 @@
+{
+  "version": "0.1.0.18",
+  "downloadUrl": "https://github.com/saganruslan25-create/AHK-Manager/releases/latest/download/AHKManager-Setup.exe",
+  "sha256": "612fefa118ec592d6e58ebe72621b8d0a73212a4947be9fa76b4a12583136d1f",
+  "size": 51260125,
+  "notes": "Виправлено відображення карток магазину, прибрано точні дублікати скриптів і оновлено заставку."
+}

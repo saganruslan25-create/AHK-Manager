@@ -1,0 +1,11 @@
+.vs/
+bin/
+obj/
+TestResults/
+supabase/.temp/
+GitHubUpdatePackage/AHKManager-Setup.exe
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.log

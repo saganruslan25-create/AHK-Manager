@@ -1,0 +1,4 @@
+project_id = "aqtblobtuwuvaegswius"
+
+[functions.verify-admin-email-otp]
+verify_jwt = true

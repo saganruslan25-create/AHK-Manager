@@ -1,0 +1,47 @@
+<Window x:Class="AHKManager.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AHK Manager"
+        Width="420" Height="260"
+        WindowStyle="None" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True">
+    <Window.Resources>
+        <CubicEase x:Key="EaseOut" EasingMode="EaseOut"/>
+    </Window.Resources>
+    <Border Background="#FFF8F8F8" BorderBrush="#FFD2D2D2" BorderThickness="1" CornerRadius="20">
+        <Grid Margin="28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Border Width="58" Height="58" CornerRadius="18" Background="#FF111111"
+                        HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                    <Border.RenderTransform>
+                        <ScaleTransform/>
+                    </Border.RenderTransform>
+                    <TextBlock Text="A" Foreground="White" FontSize="35" FontWeight="Bold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="AHK MANAGER" Foreground="#FF111111" FontSize="17" FontWeight="Bold"
+                           HorizontalAlignment="Center" Margin="0,18,0,0"/>
+                <TextBlock x:Name="LoadingStatusText" Text="Готуємо застосунок…" Foreground="#FF666666"
+                           FontSize="11" HorizontalAlignment="Center" Margin="0,7,0,0"/>
+            </StackPanel>
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+                <ProgressBar x:Name="LoadingProgressBar" Height="4" Minimum="0" Maximum="100" Value="8"
+                             IsIndeterminate="True" Foreground="#FF111111" Background="#FFE2E2E2"
+                             BorderThickness="0"/>
+            </Grid>
+            <DockPanel Grid.Row="2" Margin="0,9,0,0">
+                <TextBlock Text="BETA" Foreground="#FF666666" FontSize="9" FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+                <TextBlock x:Name="LoadingPercentText" Text="Підготовка" Foreground="#FF666666"
+                           FontSize="9" HorizontalAlignment="Right"/>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

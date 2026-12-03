@@ -1,0 +1,1089 @@
+<UserControl x:Class="AHKManager.StoreView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource Theme.WindowBackground}"
+             Foreground="{DynamicResource Theme.TextPrimary}"
+             FontFamily="Segoe UI">
+    <UserControl.Resources>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.AccentForeground}"/>
+            <Setter Property="Background" Value="{DynamicResource Theme.Accent}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="15,9"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                CornerRadius="9" Padding="{TemplateBinding Padding}"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform/>
+                            </Border.RenderTransform>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.86"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                             To="1.025" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                             To="1.025" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                             To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                             To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextPrimary}"/>
+            <Setter Property="Background" Value="{DynamicResource Theme.SurfaceBackground}"/>
+        </Style>
+        <Style x:Key="SearchBoxStyle" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextPrimary}"/>
+            <Setter Property="Background" Value="{DynamicResource Theme.InputBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,10"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Theme.Accent}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource Theme.Selection}"/>
+        </Style>
+        <Style x:Key="FormInputBox" TargetType="TextBox" BasedOn="{StaticResource SearchBoxStyle}">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="0,5,0,10"/>
+        </Style>
+        <Style x:Key="ProductCardButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="CardBorder" Background="{DynamicResource Theme.PanelBackground}"
+                                BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                CornerRadius="13" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform/>
+                            </Border.RenderTransform>
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource Theme.TextSecondary}"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CardBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                             To="1.015" Duration="0:0:0.14"/>
+                                            <DoubleAnimation Storyboard.TargetName="CardBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                             To="1.015" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CardBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                             To="1" Duration="0:0:0.14"/>
+                                            <DoubleAnimation Storyboard.TargetName="CardBorder"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                             To="1" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,17">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource Text.Store}" FontSize="25" FontWeight="SemiBold"/>
+                <TextBlock Text="{DynamicResource Text.StoreSubtitle}" Foreground="{DynamicResource Theme.Muted}"
+                           FontSize="12" Margin="1,6,0,0"/>
+            </StackPanel>
+            <Border Grid.Row="1" Background="{DynamicResource Theme.PanelBackground}"
+                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                    CornerRadius="11" Padding="7" Margin="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <WrapPanel VerticalAlignment="Center">
+                        <Button x:Name="MyUploadsButton" Content="{DynamicResource Text.MyUploads}"
+                                Style="{StaticResource QuietButton}" Click="MyUploadsButton_Click"
+                                Margin="0,0,6,0" Visibility="Collapsed"/>
+                        <Button x:Name="SignInButton" Content="{DynamicResource Text.StoreSignIn}"
+                                Style="{StaticResource QuietButton}" Click="SignInButton_Click"
+                                Margin="0,0,6,0"/>
+                        <Button x:Name="RegisterButton" Content="{DynamicResource Text.StoreRegister}"
+                                Style="{StaticResource QuietButton}" Click="RegisterButton_Click"
+                                Margin="0,0,6,0"/>
+                        <Button x:Name="PublishScriptButton" Content="{DynamicResource Text.PublishScript}"
+                                Style="{StaticResource ActionButton}" Click="PublishScriptButton_Click"
+                                Margin="0,0,6,0" Visibility="Collapsed"/>
+                    </WrapPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="{DynamicResource Text.BackToLibrary}" Style="{StaticResource QuietButton}"
+                                Click="BackButton_Click" Margin="0,0,6,0"/>
+                        <Button x:Name="NotificationsButton" Width="42" Height="38"
+                                ToolTip="{DynamicResource Text.NotificationsTitle}"
+                                Style="{StaticResource QuietButton}" Click="NotificationsButton_Click"
+                                Padding="4" Visibility="Collapsed">
+                            <Grid>
+                                <TextBlock Text="🔔" FontFamily="Segoe UI Emoji" FontSize="17"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border x:Name="UnreadNotificationBadge" Width="16" Height="16"
+                                        Background="#D04452" CornerRadius="8"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Visibility="Collapsed">
+                                    <TextBlock x:Name="UnreadNotificationCountText" Foreground="White"
+                                               FontSize="8" FontWeight="Bold" TextAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Popup x:Name="NotificationsPopup"
+                   PlacementTarget="{Binding ElementName=NotificationsButton}"
+                   Placement="Bottom" HorizontalOffset="-278" VerticalOffset="5"
+                   StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Width="330" MaxHeight="410" Background="{DynamicResource Theme.PanelBackground}"
+                        BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                        CornerRadius="12" Padding="14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button x:Name="MarkNotificationsReadButton"
+                                    Content="{DynamicResource Text.MarkNotificationsRead}"
+                                    Style="{StaticResource QuietButton}" Click="MarkNotificationsReadButton_Click"
+                                    Padding="9,5" FontSize="10" IsEnabled="False"
+                                    DockPanel.Dock="Right"/>
+                            <TextBlock Text="{DynamicResource Text.NotificationsTitle}"
+                                       FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="NotificationsStatusText" Grid.Row="1"
+                                   Foreground="{DynamicResource Theme.Muted}" FontSize="10"
+                                   TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <Grid Grid.Row="2" MinHeight="90">
+                            <ListBox x:Name="NotificationsList" ItemsSource="{Binding}"
+                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                     MaxHeight="300"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="8,7"/>
+                                        <Setter Property="Margin" Value="0,0,0,5"/>
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource Theme.SurfaceBackground}"
+                                                BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                                CornerRadius="8" Padding="10">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Message}" FontSize="11"
+                                                           Foreground="{DynamicResource Theme.TextPrimary}"
+                                                           TextWrapping="Wrap"/>
+                                                <DockPanel Margin="0,6,0,0">
+                                                    <TextBlock Text="{Binding ReadStatusLabel}"
+                                                               Foreground="{DynamicResource Theme.Muted}" FontSize="9"/>
+                                                    <TextBlock Text="{Binding CreatedAtLabel}" DockPanel.Dock="Right"
+                                                               Foreground="{DynamicResource Theme.Muted}" FontSize="9"/>
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="NotificationsEmptyText"
+                                       Text="{DynamicResource Text.NotificationsEmpty}"
+                                       Foreground="{DynamicResource Theme.Muted}" FontSize="11"
+                                       TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Margin="12" IsHitTestVisible="False"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Popup>
+        </Grid>
+
+        <Grid x:Name="SearchAndCategories" Grid.Row="1" Margin="0,0,0,15">
+            <Grid>
+                <TextBox x:Name="SearchBox" Style="{StaticResource SearchBoxStyle}" Height="40"
+                         Padding="13,10,48,10"
+                         ToolTip="{DynamicResource Text.SearchStore}" TextChanged="SearchBox_TextChanged"/>
+                <TextBlock Text="{DynamicResource Text.SearchStore}" Foreground="{DynamicResource Theme.Muted}"
+                           FontSize="12" Margin="13,0,0,0" VerticalAlignment="Center"
+                           IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ProgressBar x:Name="SearchLoadingIndicator" Height="2" Width="34"
+                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                             Margin="0,0,12,1" IsIndeterminate="True"
+                             Foreground="{DynamicResource Theme.Accent}"
+                             Visibility="Collapsed"/>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="CatalogView" Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Background="{DynamicResource Theme.SurfaceBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                    BorderThickness="1" CornerRadius="14" Padding="18" Margin="0,0,0,15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource Theme.Accent}"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="✦" Foreground="{DynamicResource Theme.AccentForeground}" FontSize="22"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Text.StoreHeroTitle}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource Text.StoreHeroSubtitle}" Foreground="{DynamicResource Theme.Muted}"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    <Border Grid.Column="2" Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,7" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="{DynamicResource Text.StoreDemoBanner}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="9" TextWrapping="Wrap" MaxWidth="190"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <DockPanel Grid.Row="1" Margin="1,0,1,11" LastChildFill="False">
+                <TextBlock Text="{DynamicResource Text.RecommendedTitle}" FontSize="15" FontWeight="SemiBold"/>
+                <Border DockPanel.Dock="Right" Background="{DynamicResource Theme.SurfaceBackground}"
+                        CornerRadius="10" Padding="9,4">
+                    <TextBlock x:Name="ProductCountText" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                </Border>
+            </DockPanel>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
+                    <ItemsControl x:Name="ProductCards" Margin="-7,0,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Tag="{Binding}" Style="{StaticResource ProductCardButton}"
+                                        Width="330" Height="228" Margin="7" Click="ProductCard_Click">
+                                    <Grid Margin="17">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <DockPanel LastChildFill="False">
+                                            <Border Width="42" Height="42" CornerRadius="13"
+                                                    Background="{DynamicResource Theme.IconBackground}">
+                                                <TextBlock Text="⌘" Foreground="{DynamicResource Theme.Accent}"
+                                                           FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <Border DockPanel.Dock="Right" Background="{DynamicResource Theme.Hover}"
+                                                    CornerRadius="8" Padding="8,5" VerticalAlignment="Top">
+                                                <TextBlock Text="{Binding VerificationLabel}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                                           FontSize="8" FontWeight="Bold"/>
+                                            </Border>
+                                        </DockPanel>
+                                        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Theme.TextPrimary}"
+                                                       FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding AuthorLabel}" Foreground="{DynamicResource Theme.Muted}"
+                                                       FontSize="10" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Row="2" Text="{Binding Description}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                                   FontSize="11" TextWrapping="Wrap" LineHeight="17" Margin="0,10,0,8"
+                                                   MaxHeight="51"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <DockPanel Grid.Row="3" LastChildFill="False">
+                                            <TextBlock Text="{Binding Version}" Foreground="{DynamicResource Theme.Muted}"
+                                                       FontSize="10" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{DynamicResource Text.ViewDetails}" DockPanel.Dock="Right"
+                                                       Foreground="{DynamicResource Theme.TextPrimary}" FontSize="10"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel x:Name="StoreEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                MaxWidth="520" Margin="24">
+                        <TextBlock x:Name="EmptyStoreText" Text="{DynamicResource Text.StoreEmpty}"
+                                   Foreground="{DynamicResource Theme.Muted}" FontSize="12" TextAlignment="Center"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="ProductDetailsView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button Content="{DynamicResource Text.BackToCatalog}" Style="{StaticResource QuietButton}"
+                    Click="CatalogBackButton_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+            <Border Grid.Row="1" Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                    BorderThickness="1" CornerRadius="14" Padding="21">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,17">
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource Theme.SurfaceBackground}"
+                                BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                CornerRadius="8" Padding="10,6" VerticalAlignment="Top">
+                            <TextBlock x:Name="ProductTrustText" Foreground="{DynamicResource Theme.TextSecondary}"
+                                       FontSize="9" FontWeight="SemiBold"/>
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Text.Store}" Foreground="{DynamicResource Theme.Muted}"
+                                       FontSize="10" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ProductNameText" FontSize="20" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*"/>
+                            <ColumnDefinition Width="20"/>
+                            <ColumnDefinition Width="3*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Button x:Name="AuthorProfileButton" Style="{StaticResource QuietButton}"
+                                    Click="AuthorProfileButton_Click" HorizontalAlignment="Left"
+                                    Padding="10,6" Margin="0,0,0,12"/>
+                            <TextBlock x:Name="ProductDescriptionText" Foreground="{DynamicResource Theme.TextSecondary}"
+                                       FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
+                            <TextBlock x:Name="ProductVersionText" Foreground="{DynamicResource Theme.TextSecondary}"
+                                       FontSize="11" Margin="0,12,0,18"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Text.Published}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                    <TextBlock x:Name="PublishedAtText" FontSize="11" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{DynamicResource Text.LastUpdated}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                    <TextBlock x:Name="UpdatedAtText" FontSize="11" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{DynamicResource Text.CodePreview}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                       FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <Border Grid.Row="1" Background="{DynamicResource Theme.EditorBackground}"
+                                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1" CornerRadius="10">
+                                <TextBox x:Name="CodePreviewBox" IsReadOnly="True" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         TextWrapping="NoWrap" Background="Transparent" BorderThickness="0"
+                                         Foreground="{DynamicResource Theme.TextPrimary}" FontFamily="Consolas"
+                                         FontSize="12" Padding="14,12" SelectionBrush="{DynamicResource Theme.Selection}"/>
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                    <DockPanel Grid.Row="2" Margin="0,16,0,0" LastChildFill="False">
+                        <TextBlock Text="{DynamicResource Text.NotVerifiedInfo}" Foreground="{DynamicResource Theme.Muted}"
+                                   FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="450"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="EditProductButton" Content="{DynamicResource Text.EditScript}"
+                                    Style="{StaticResource QuietButton}" Click="EditProductButton_Click"
+                                    Margin="0,0,7,0" Visibility="Collapsed"/>
+                            <Button x:Name="DeleteProductButton" Content="{DynamicResource Text.DeleteScript}"
+                                    Style="{StaticResource QuietButton}" Click="DeleteProductButton_Click"
+                                    Margin="0,0,7,0" Visibility="Collapsed"/>
+                            <Button x:Name="InstallProductButton" Content="{DynamicResource Text.InstallLabel}"
+                                    Style="{StaticResource ActionButton}" Click="InstallProductButton_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="AccountView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button Content="{DynamicResource Text.BackToStore}" Style="{StaticResource QuietButton}"
+                    Click="AccountBackButton_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+            <Border Grid.Row="1" Background="{DynamicResource Theme.PanelBackground}"
+                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1" CornerRadius="14"
+                    Padding="22" Width="480" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Text.StoreAccountTitle}" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource Text.StoreAccountHelp}" Foreground="{DynamicResource Theme.Muted}"
+                               FontSize="11" TextWrapping="Wrap" Margin="0,6,0,17"/>
+                    <StackPanel x:Name="AccountCredentialsPanel">
+                        <StackPanel x:Name="AccountUsernamePanel" Visibility="Collapsed">
+                            <TextBlock Text="{DynamicResource Text.RegistrationUsername}" Foreground="{DynamicResource Theme.Muted}" FontSize="11"/>
+                            <TextBox x:Name="AccountUsernameBox" Style="{StaticResource FormInputBox}" MaxLength="24" Height="38"/>
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource Text.EmailLabel}" Foreground="{DynamicResource Theme.Muted}" FontSize="11"/>
+                        <TextBox x:Name="AccountEmailBox" Style="{StaticResource FormInputBox}" Height="38"/>
+                        <TextBlock Text="{DynamicResource Text.PasswordLabel}" Foreground="{DynamicResource Theme.Muted}" FontSize="11"/>
+                        <PasswordBox x:Name="AccountPasswordBox" Padding="10,8" Margin="0,5,0,10"
+                                     Height="38" FontSize="12" Foreground="{DynamicResource Theme.TextPrimary}"
+                                     Background="{DynamicResource Theme.InputBackground}"
+                                     BorderBrush="{DynamicResource Theme.Border}"/>
+                    </StackPanel>
+                    <StackPanel x:Name="AccountMagicLinkPanel" Visibility="Collapsed">
+                        <TextBlock Text="{DynamicResource Text.AdminEmailOtpHelp}"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                            <TextBlock Text="{DynamicResource Text.AdminEmailOtpTemplateHint}"
+                                       Foreground="{DynamicResource Theme.Muted}" FontSize="9"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="540"/>
+                            <Button DockPanel.Dock="Right"
+                                    Content="{DynamicResource Text.AdminEmailOtpOpenTemplate}"
+                                    Style="{StaticResource QuietButton}"
+                                    Click="OpenAdminEmailRedirectSettingsButton_Click"
+                                    Padding="10,6" Margin="8,0,0,0"/>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <Button x:Name="AccountResendMagicLinkButton" Content="{DynamicResource Text.ResendMagicLink}"
+                                    Style="{StaticResource QuietButton}" Click="AccountResendMagicLinkButton_Click"
+                                    Margin="0,0,7,0"/>
+                            <Button x:Name="AccountCancelMagicLinkButton" Content="{DynamicResource Text.Cancel}"
+                                    Style="{StaticResource QuietButton}" Click="AccountCancelMagicLinkButton_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="AuthStatusText" Foreground="{DynamicResource Theme.Muted}"
+                               FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <StackPanel x:Name="AccountActionButtons" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="AccountSignInButton" Content="{DynamicResource Text.StoreSignIn}" Style="{StaticResource QuietButton}"
+                                Click="AccountSignInButton_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="AccountRegisterButton" Content="{DynamicResource Text.StoreRegister}" Style="{StaticResource ActionButton}"
+                                Click="AccountRegisterButton_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="PublishScriptView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button Content="{DynamicResource Text.BackToStore}" Style="{StaticResource QuietButton}"
+                    Click="PublishBackButton_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+            <Border Grid.Row="1" Background="{DynamicResource Theme.PanelBackground}"
+                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1" CornerRadius="14"
+                    Padding="18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Text.PublishScript}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource Text.SubmitForModerationHelp}"
+                                   Foreground="{DynamicResource Theme.Muted}" FontSize="10"
+                                   TextWrapping="Wrap" Margin="0,5,0,13"/>
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="18"/>
+                            <ColumnDefinition Width="2*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Text.Name}" Foreground="{DynamicResource Theme.Muted}" FontSize="11"/>
+                            <TextBox x:Name="SubmissionNameBox" Style="{StaticResource FormInputBox}" MaxLength="100"/>
+                            <TextBlock Text="{DynamicResource Text.DescriptionOptional}" Foreground="{DynamicResource Theme.Muted}" FontSize="11"/>
+                            <TextBox x:Name="SubmissionDescriptionBox" Style="{StaticResource FormInputBox}"
+                                     Height="100" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="2000"
+                                     VerticalScrollBarVisibility="Auto"/>
+                            <TextBlock Text="{DynamicResource Text.AhkVersion}" Foreground="{DynamicResource Theme.Muted}" FontSize="11"/>
+                            <ComboBox x:Name="SubmissionVersionBox" Style="{StaticResource ThemeComboBox}" Margin="0,5,0,10"
+                                      SelectedIndex="1">
+                                <ComboBoxItem Content="{DynamicResource Text.AhkV1}" Tag="v1"/>
+                                <ComboBoxItem Content="{DynamicResource Text.AhkV2}" Tag="v2"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,7">
+                                <TextBlock Text="{DynamicResource Text.SourceCode}" Foreground="{DynamicResource Theme.Muted}"
+                                           FontSize="11" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Content="{DynamicResource Text.ImportAhk}"
+                                        Style="{StaticResource QuietButton}" Click="SelectSubmissionFileButton_Click"
+                                        Padding="10,6"/>
+                            </DockPanel>
+                            <TextBox x:Name="SubmissionCodeBox" Grid.Row="1" AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     TextWrapping="NoWrap" Background="{DynamicResource Theme.EditorBackground}"
+                                     BorderBrush="{DynamicResource Theme.Border}" Foreground="{DynamicResource Theme.TextPrimary}"
+                                     FontFamily="Consolas" FontSize="11" Padding="12" AcceptsTab="True"/>
+                        </Grid>
+                    </Grid>
+                    <DockPanel Grid.Row="2" Margin="0,14,0,0" LastChildFill="False">
+                        <TextBlock x:Name="SubmissionStatusText" Foreground="{DynamicResource Theme.Muted}"
+                                   FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="560"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="{DynamicResource Text.Cancel}" Style="{StaticResource QuietButton}"
+                                    Click="PublishBackButton_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="SubmitScriptButton" Content="{DynamicResource Text.SubmitForModeration}"
+                                    Style="{StaticResource ActionButton}" Click="SubmitScriptButton_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="MyScriptsView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="{DynamicResource Text.BackToCatalog}"
+                        Style="{StaticResource QuietButton}" Click="PublishBackButton_Click"/>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Text.MyUploads}" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource Text.MyUploadsHelp}" Foreground="{DynamicResource Theme.Muted}"
+                               FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </DockPanel>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="280"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                        BorderThickness="1" CornerRadius="14" Padding="14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="1,0,1,10">
+                            <TextBlock Text="{DynamicResource Text.MyUploads}" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="MyScriptsCountText" DockPanel.Dock="Right"
+                                       Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                        </DockPanel>
+                        <ListBox x:Name="MyScriptsList" Grid.Row="1" ItemsSource="{Binding}"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 SelectionChanged="MyScriptsList_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="10,9"/>
+                                    <Setter Property="Margin" Value="0,0,0,6"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="EntryBorder" Background="{TemplateBinding Background}"
+                                                        CornerRadius="9" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="EntryBorder" Property="Background"
+                                                                Value="{DynamicResource Theme.SurfaceBackground}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="EntryBorder" Property="Background"
+                                                                Value="{DynamicResource Theme.Hover}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <DockPanel Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Version}" Foreground="{DynamicResource Theme.Muted}"
+                                                       FontSize="9"/>
+                                            <TextBlock Text="{Binding StatusLabel}" DockPanel.Dock="Right"
+                                                       Foreground="{DynamicResource Theme.TextSecondary}" FontSize="9"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="MyScriptsEmptyText" Grid.Row="1" Text="{DynamicResource Text.MyUploadsEmpty}"
+                                   Foreground="{DynamicResource Theme.Muted}" FontSize="11" TextAlignment="Center"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="12"/>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Background="{DynamicResource Theme.PanelBackground}"
+                        BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                        CornerRadius="14" Padding="18">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,14">
+                            <TextBlock x:Name="MyScriptEditorTitle" Text="{DynamicResource Text.SelectScript}"
+                                       FontSize="16" FontWeight="SemiBold"/>
+                            <Button x:Name="OpenModerationQueueButton" DockPanel.Dock="Right"
+                                    Content="{DynamicResource Text.ReviewScripts}" Style="{StaticResource QuietButton}"
+                                    Click="OpenModerationQueueButton_Click" Visibility="Collapsed"
+                                    Padding="10,7"/>
+                        </DockPanel>
+                        <Grid Grid.Row="1" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="170"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Text.Name}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                <TextBox x:Name="MyScriptNameBox" Style="{StaticResource FormInputBox}" MaxLength="100"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{DynamicResource Text.AhkVersion}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                <ComboBox x:Name="MyScriptVersionBox" Style="{StaticResource ThemeComboBox}" Margin="0,5,0,10">
+                                    <ComboBoxItem Content="{DynamicResource Text.AhkV1}" Tag="v1"/>
+                                    <ComboBoxItem Content="{DynamicResource Text.AhkV2}" Tag="v2"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="90"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{DynamicResource Text.DescriptionOptional}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                            <TextBox x:Name="MyScriptDescriptionBox" Grid.Row="1" Style="{StaticResource FormInputBox}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MaxLength="2000"
+                                     VerticalScrollBarVisibility="Auto"/>
+                            <TextBlock Grid.Row="2" Text="{DynamicResource Text.SourceCode}" Foreground="{DynamicResource Theme.Muted}"
+                                       FontSize="10" Margin="0,0,0,7"/>
+                            <TextBox x:Name="MyScriptCodeBox" Grid.Row="3" AcceptsReturn="True" AcceptsTab="True"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     TextWrapping="NoWrap" Background="{DynamicResource Theme.EditorBackground}"
+                                     BorderBrush="{DynamicResource Theme.Border}" Foreground="{DynamicResource Theme.TextPrimary}"
+                                     FontFamily="Consolas" FontSize="11" Padding="12"/>
+                        </Grid>
+                        <DockPanel Grid.Row="3" Margin="0,12,0,0" LastChildFill="False">
+                            <TextBlock x:Name="MyScriptStatusText" Foreground="{DynamicResource Theme.Muted}"
+                                       FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="320"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button x:Name="DeleteMyScriptButton" Content="{DynamicResource Text.DeleteScript}"
+                                        Style="{StaticResource QuietButton}" Click="DeleteMyScriptButton_Click"
+                                        IsEnabled="False" Margin="0,0,8,0"/>
+                                <Button x:Name="UpdateMyScriptButton" Content="{DynamicResource Text.UpdateScript}"
+                                        Style="{StaticResource ActionButton}" Click="UpdateMyScriptButton_Click"
+                                        IsEnabled="False"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="ModerationView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="{DynamicResource Text.MyUploads}"
+                        Style="{StaticResource QuietButton}" Click="MyUploadsButton_Click"/>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Text.ModerationTitle}" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource Text.ModerationHelp}" Foreground="{DynamicResource Theme.Muted}"
+                               FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </DockPanel>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                        BorderThickness="1" CornerRadius="14" Padding="14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="1,0,1,10">
+                            <TextBlock Text="{DynamicResource Text.PendingScripts}" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ModerationCountText" DockPanel.Dock="Right"
+                                       Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                        </DockPanel>
+                        <ListBox x:Name="ModerationList" Grid.Row="1" ItemsSource="{Binding}"
+                                 Background="Transparent" BorderThickness="0" Padding="0"
+                                 SelectionChanged="ModerationList_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="8">
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding AuthorLabel}" Foreground="{DynamicResource Theme.Muted}"
+                                                   FontSize="9" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="ModerationEmptyText" Grid.Row="1" Text="{DynamicResource Text.ModerationEmpty}"
+                                   Foreground="{DynamicResource Theme.Muted}" FontSize="11" TextAlignment="Center"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="12"/>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Background="{DynamicResource Theme.PanelBackground}"
+                        BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                        CornerRadius="14" Padding="18">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="ModerationScriptNameText" Text="{DynamicResource Text.SelectScript}"
+                                   FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ModerationScriptDescriptionText" Grid.Row="1"
+                                   Foreground="{DynamicResource Theme.TextSecondary}" FontSize="11"
+                                   TextWrapping="Wrap" MaxHeight="54" Margin="0,7,0,12"/>
+                        <TextBox x:Name="ModerationCodePreviewBox" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 TextWrapping="NoWrap" Background="{DynamicResource Theme.EditorBackground}"
+                                 BorderBrush="{DynamicResource Theme.Border}" Foreground="{DynamicResource Theme.TextPrimary}"
+                                 FontFamily="Consolas" FontSize="11" Padding="12"/>
+                        <DockPanel Grid.Row="3" Margin="0,12,0,0" LastChildFill="False">
+                            <TextBlock x:Name="ModerationStatusText" Foreground="{DynamicResource Theme.Muted}"
+                                       FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="260"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <CheckBox x:Name="VerifyScriptCheckBox" Content="{DynamicResource Text.VerifyOnApproval}"
+                                          VerticalAlignment="Center" Foreground="{DynamicResource Theme.TextSecondary}"
+                                          FontSize="10" Margin="0,0,10,0" IsEnabled="False"/>
+                                <Button x:Name="RejectScriptButton" Content="{DynamicResource Text.RejectScript}"
+                                        Style="{StaticResource QuietButton}" Click="RejectScriptButton_Click"
+                                        IsEnabled="False" Margin="0,0,7,0"/>
+                                <Button x:Name="DeleteStoreScriptButton" Content="{DynamicResource Text.DeleteScript}"
+                                        Style="{StaticResource QuietButton}" Click="DeleteStoreScriptButton_Click"
+                                        IsEnabled="False" Margin="0,0,7,0"/>
+                                <Button x:Name="ApproveScriptButton" Content="{DynamicResource Text.ApproveScript}"
+                                        Style="{StaticResource ActionButton}" Click="ApproveScriptButton_Click"
+                                        IsEnabled="False"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="ProfileView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button x:Name="ProfileBackButton" Content="{DynamicResource Text.BackToCatalog}"
+                    Style="{StaticResource QuietButton}" Click="ProfileBackButton_Click"
+                    HorizontalAlignment="Left" Margin="0,0,0,12"/>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Background="{DynamicResource Theme.PanelBackground}"
+                            BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                            CornerRadius="14" Padding="20">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="82"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="68" Height="68" VerticalAlignment="Center">
+                                <Ellipse x:Name="ProfileAvatarEllipse" Fill="{DynamicResource Theme.Accent}"
+                                         MouseEnter="ProfileAvatar_MouseEnter"/>
+                                <TextBlock x:Name="ProfileAvatarText" Foreground="{DynamicResource Theme.AccentForeground}"
+                                           FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                                <Ellipse x:Name="ProfileOnlineDot" Width="14" Height="14"
+                                         Fill="#34A870" Stroke="{DynamicResource Theme.PanelBackground}"
+                                         StrokeThickness="3" HorizontalAlignment="Right"
+                                         VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                            </Grid>
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Margin="0,0,0,2">
+                                    <Border x:Name="ProfileRoleBadge" DockPanel.Dock="Right"
+                                            Background="{DynamicResource Theme.SurfaceBackground}"
+                                            CornerRadius="7" Padding="8,4" Margin="8,0,0,0">
+                                        <TextBlock x:Name="ProfileRoleText" Foreground="{DynamicResource Theme.TextSecondary}"
+                                                   FontSize="9" FontWeight="Bold"/>
+                                    </Border>
+                                    <TextBlock Text="{DynamicResource Text.PublicProfile}" Foreground="{DynamicResource Theme.Muted}"
+                                               FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock x:Name="ProfileNameText" Grid.Row="1" FontSize="22" FontWeight="SemiBold"
+                                           Margin="0,4,115,0"/>
+                                <TextBlock x:Name="ProfileAboutText" Grid.Row="2" Foreground="{DynamicResource Theme.TextSecondary}"
+                                           FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <TextBlock Text="{DynamicResource Text.ProfilePrivacyNote}" Foreground="{DynamicResource Theme.Muted}"
+                                           Grid.Row="3" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="ProfileModerationButton" Content="{DynamicResource Text.ReviewScripts}"
+                                            Style="{StaticResource QuietButton}" Click="ProfileModerationButton_Click"
+                                            Padding="10,6" Margin="0,0,7,0" Visibility="Collapsed"/>
+                                    <Button x:Name="ProfileAdminButton" Content="{DynamicResource Text.AdminPanel}"
+                                            Style="{StaticResource QuietButton}" Click="AdminPanelButton_Click"
+                                            Padding="10,6" Margin="0,0,7,0" Visibility="Collapsed"/>
+                                    <Button x:Name="ProfileEditButton" Content="{DynamicResource Text.EditProfile}"
+                                            Style="{StaticResource QuietButton}" Click="ProfileEditButton_Click"
+                                            Padding="10,6" Visibility="Collapsed"/>
+                                    <Button x:Name="ProfileSignOutButton" Content="{DynamicResource Text.StoreSignOut}"
+                                            Style="{StaticResource QuietButton}" Click="SignOutButton_Click"
+                                            Padding="10,6" Margin="7,0,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <UniformGrid Columns="3" Margin="0,12,0,16">
+                        <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                                BorderThickness="1" CornerRadius="11" Padding="14" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Text.ProfilePublishedCount}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                <TextBlock x:Name="ProfilePublishedCountText" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                                BorderThickness="1" CornerRadius="11" Padding="14" Margin="3,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Text.ProfileVerifiedCount}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                <TextBlock x:Name="ProfileVerifiedCountText" FontSize="19" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource Theme.PanelBackground}" BorderBrush="{DynamicResource Theme.Border}"
+                                BorderThickness="1" CornerRadius="11" Padding="14" Margin="6,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Text.ProfileFirstPublished}" Foreground="{DynamicResource Theme.Muted}" FontSize="10"/>
+                                <TextBlock x:Name="ProfileFirstPublishedText" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <TextBlock Text="{DynamicResource Text.ProfileScriptsTitle}" FontSize="15" FontWeight="SemiBold"
+                               Margin="1,0,0,10"/>
+                    <TextBlock x:Name="ProfileStatusText" Foreground="{DynamicResource Theme.Muted}"
+                               FontSize="11" TextWrapping="Wrap" Margin="1,0,0,8"/>
+                    <ItemsControl x:Name="ProfileScriptList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource Theme.PanelBackground}"
+                                        BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                                        CornerRadius="11" Width="270" MinHeight="115" Padding="13" Margin="0,0,10,10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                                   FontSize="10" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                   MaxHeight="38" Margin="0,7,0,0"/>
+                                        <TextBlock Text="{Binding Version}" Foreground="{DynamicResource Theme.Muted}"
+                                                   FontSize="9" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="ProfileEditView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button Content="{DynamicResource Text.BackToCatalog}" Style="{StaticResource QuietButton}"
+                    Click="ProfileEditBackButton_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <Border Background="{DynamicResource Theme.PanelBackground}"
+                        BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                        CornerRadius="14" Padding="22" Width="560" HorizontalAlignment="Center"
+                        VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Text.ProfileEditTitle}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource Text.ProfileAvatar}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="11" Margin="0,16,0,8"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="72" Height="72" Margin="0,0,14,0">
+                                <Ellipse x:Name="EditAvatarEllipse" Fill="{DynamicResource Theme.Accent}"/>
+                                <TextBlock x:Name="EditAvatarText" Foreground="{DynamicResource Theme.AccentForeground}"
+                                           FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                            <StackPanel VerticalAlignment="Center">
+                                <Button Content="{DynamicResource Text.ChooseAvatar}" Style="{StaticResource QuietButton}"
+                                        Click="ChooseAvatarButton_Click" HorizontalAlignment="Left" Padding="11,7"/>
+                                <Button Content="{DynamicResource Text.RemoveAvatar}" Style="{StaticResource QuietButton}"
+                                        Click="RemoveAvatarButton_Click" HorizontalAlignment="Left" Padding="11,7" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock Text="{DynamicResource Text.ProfileUsername}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="11" Margin="0,16,0,0"/>
+                        <TextBox x:Name="ProfileUsernameBox" Style="{StaticResource FormInputBox}" MaxLength="24"/>
+                        <TextBlock Text="{DynamicResource Text.ProfileAbout}" Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="11"/>
+                        <TextBox x:Name="ProfileAboutBox" Style="{StaticResource FormInputBox}" MaxLength="280"
+                                 Height="100" AcceptsReturn="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"/>
+                        <TextBlock x:Name="ProfileEditStatusText" Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                        <Button x:Name="SaveProfileButton" Content="{DynamicResource Text.SaveProfile}"
+                                Style="{StaticResource ActionButton}" Click="SaveProfileButton_Click"
+                                HorizontalAlignment="Right"/>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="AdminView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button Content="{DynamicResource Text.BackToCatalog}" Style="{StaticResource QuietButton}"
+                    Click="AdminBackButton_Click" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+            <Border Grid.Row="1" Background="{DynamicResource Theme.PanelBackground}"
+                    BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
+                    CornerRadius="14" Padding="22" Width="560" HorizontalAlignment="Center"
+                    VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource Text.AdminPanelTitle}" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource Text.AdminPanelHelp}" Foreground="{DynamicResource Theme.TextSecondary}"
+                               FontSize="11" TextWrapping="Wrap" Margin="0,6,0,17"/>
+                    <TextBlock Text="{DynamicResource Text.AdminSelectUser}" Foreground="{DynamicResource Theme.TextSecondary}"
+                               FontSize="11"/>
+                    <ComboBox x:Name="AdminUserBox" Style="{StaticResource ThemeComboBox}" Margin="0,5,0,14"
+                              DisplayMemberPath="Username" SelectionChanged="AdminUserBox_SelectionChanged"/>
+                    <TextBlock Text="{DynamicResource Text.AdminRoleLabel}" Foreground="{DynamicResource Theme.TextSecondary}"
+                               FontSize="11"/>
+                    <ComboBox x:Name="AdminRoleBox" Style="{StaticResource ThemeComboBox}" Margin="0,5,0,14">
+                        <ComboBoxItem Content="{DynamicResource Text.PlayerRole}" Tag="Player"/>
+                        <ComboBoxItem Content="{DynamicResource Text.AdminRole}" Tag="Admin"/>
+                    </ComboBox>
+                    <TextBlock x:Name="AdminStatusText" Foreground="{DynamicResource Theme.TextSecondary}"
+                               FontSize="10" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <Button x:Name="ApplyAdminRoleButton" Content="{DynamicResource Text.AdminApplyRole}"
+                            Style="{StaticResource ActionButton}" Click="ApplyAdminRoleButton_Click"
+                            HorizontalAlignment="Right"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
