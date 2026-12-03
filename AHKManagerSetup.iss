@@ -1,5 +1,5 @@
 #define AppName "AHK Manager"
-#define AppVersion "0.9.0-preview.1"
+#define AppVersion "0.9.0-preview.2"
 #define AppPublisher "AHK Manager"
 #define AppExeName "AHKManager.exe"
 
