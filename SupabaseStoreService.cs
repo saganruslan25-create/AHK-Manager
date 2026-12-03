@@ -47,6 +47,33 @@ public sealed class SupabaseStoreService
         return LoadScriptsAsync("moderation_status=eq.approved", includeCode: true, cancellationToken);
     }
 
+    public Task<IReadOnlyList<StoreProduct>> LoadApprovedScriptsByIdsAsync(
+        IReadOnlyCollection<Guid> scriptIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scriptIds);
+        if (scriptIds.Count > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scriptIds), "За один запит можна передати не більше 100 скриптів.");
+        }
+
+        var requestedIds = scriptIds.Distinct().ToArray();
+        if (requestedIds.Any(id => id == Guid.Empty))
+        {
+            throw new ArgumentException("Ідентифікатори скриптів мають бути заповнені.", nameof(scriptIds));
+        }
+        if (requestedIds.Length == 0)
+        {
+            return Task.FromResult<IReadOnlyList<StoreProduct>>(Array.Empty<StoreProduct>());
+        }
+
+        var idsFilter = $"id=in.({string.Join(",", requestedIds.Select(id => id.ToString("D")))})";
+        return LoadScriptsAsync(
+            $"{idsFilter}&moderation_status=eq.approved",
+            includeCode: true,
+            cancellationToken);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, long>> LoadStoreScriptLikeCountsAsync(
         IReadOnlyCollection<Guid> scriptIds,
         CancellationToken cancellationToken = default)

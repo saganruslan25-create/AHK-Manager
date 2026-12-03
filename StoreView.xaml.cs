@@ -56,6 +56,7 @@ public partial class StoreView : UserControl
     private string _publishableKey = string.Empty;
     private string? _loadError;
     private string? _accessToken;
+    private string? _refreshToken;
     private string? _pendingAdminEmail;
     private string? _pendingAdminPasswordToken;
     private Guid _userId;
@@ -318,9 +319,7 @@ public partial class StoreView : UserControl
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
-            if (exception is HttpRequestException
-                && (exception.Message.Contains("refresh_token_not_found", StringComparison.OrdinalIgnoreCase)
-                    || exception.Message.Contains("Invalid Refresh Token", StringComparison.OrdinalIgnoreCase)))
+            if (IsInvalidRefreshToken(exception))
             {
                 AuthSessionChanged?.Invoke(null);
                 AuthStatusText.Text = UiPreferences.Get("StoreSessionExpired");
@@ -937,6 +936,7 @@ public partial class StoreView : UserControl
         var canModerateScripts = profile.RoleTag == "Admin"
             && await service.IsStoreAdminAsync(session.AccessToken);
         _accessToken = session.AccessToken;
+        _refreshToken = session.RefreshToken;
         _userId = session.UserId;
         _currentProfile = profile;
         _canManageRoles = canManageRoles;
@@ -1074,10 +1074,10 @@ public partial class StoreView : UserControl
             return;
         }
 
-        var accessToken = _accessToken;
-        if (string.IsNullOrWhiteSpace(accessToken))
+        if (string.IsNullOrWhiteSpace(_accessToken)
+            || string.IsNullOrWhiteSpace(_refreshToken))
         {
-            SubmissionStatusText.Text = UiPreferences.Get("StoreSignInRequired");
+            SubmissionStatusText.Text = UiPreferences.Get("StoreSessionExpired");
             return;
         }
 
@@ -1085,7 +1085,9 @@ public partial class StoreView : UserControl
         SubmissionStatusText.Text = UiPreferences.Get("SubmissionSending");
         try
         {
-            await CreateStoreService().SubmitScriptAsync(
+            var service = CreateStoreService();
+            var accessToken = await RefreshAccessTokenForPublishingAsync(service);
+            await service.SubmitScriptAsync(
                 accessToken,
                 _userId,
                 name,
@@ -1104,12 +1106,42 @@ public partial class StoreView : UserControl
         }
         catch (Exception exception) when (IsExpectedStoreFailure(exception))
         {
-            SubmissionStatusText.Text = $"{UiPreferences.Get("SubmissionFailed")}\n{exception.Message}";
+            var sessionExpired = IsInvalidRefreshToken(exception);
+            if (sessionExpired)
+            {
+                ClearAuthenticatedSession();
+                AuthSessionChanged?.Invoke(null);
+            }
+
+            SubmissionStatusText.Text = $"{UiPreferences.Get("SubmissionFailed")}\n"
+                + (sessionExpired ? UiPreferences.Get("StoreSessionExpired") : exception.Message);
         }
         finally
         {
             SubmitScriptButton.IsEnabled = true;
         }
+    }
+
+    private async Task<string> RefreshAccessTokenForPublishingAsync(SupabaseStoreService service)
+    {
+        var refreshToken = _refreshToken;
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            throw new InvalidOperationException(UiPreferences.Get("StoreSessionExpired"));
+        }
+
+        var session = await service.RefreshSessionAsync(refreshToken);
+        if (session.UserId != _userId)
+        {
+            ClearAuthenticatedSession();
+            AuthSessionChanged?.Invoke(null);
+            throw new InvalidDataException(UiPreferences.Get("StoreSessionExpired"));
+        }
+
+        _accessToken = session.AccessToken;
+        _refreshToken = session.RefreshToken;
+        AuthSessionChanged?.Invoke(session);
+        return session.AccessToken;
     }
 
     private async Task OpenMyScriptsAsync(Guid? selectedScriptId = null)
@@ -1610,6 +1642,7 @@ public partial class StoreView : UserControl
         }
 
         _accessToken = null;
+        _refreshToken = null;
         _userId = Guid.Empty;
         _currentProfile = null;
         _canManageRoles = false;
@@ -1742,6 +1775,13 @@ public partial class StoreView : UserControl
             or JsonException
             or InvalidDataException
             or ArgumentException;
+    }
+
+    private static bool IsInvalidRefreshToken(Exception exception)
+    {
+        return exception is HttpRequestException
+            && (exception.Message.Contains("refresh_token_not_found", StringComparison.OrdinalIgnoreCase)
+                || exception.Message.Contains("Invalid Refresh Token", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string GetStoreSocialFailureDetails(Exception exception)

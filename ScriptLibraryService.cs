@@ -56,6 +56,7 @@ public sealed class ScriptLibraryService
         }
 
         var initializedIntegrityMetadata = false;
+        var initializedStoreVersionMetadata = false;
         foreach (var entry in entries)
         {
             if (!string.Equals(Path.GetFileName(entry.FileName), entry.FileName, StringComparison.Ordinal)
@@ -80,9 +81,20 @@ public sealed class ScriptLibraryService
             {
                 throw new InvalidDataException($"Для скрипта «{entry.Name}» обнаружена некорректная контрольная сумма.");
             }
+
+            if (entry.StoreProductId.HasValue && string.IsNullOrWhiteSpace(entry.StoreCodeSha256))
+            {
+                entry.StoreCodeSha256 = entry.Sha256;
+                initializedStoreVersionMetadata = true;
+            }
+            else if (!string.IsNullOrWhiteSpace(entry.StoreCodeSha256)
+                && !IsValidSha256(entry.StoreCodeSha256))
+            {
+                throw new InvalidDataException($"Для скрипта «{entry.Name}» обнаружена некорректная контрольная сумма версии магазина.");
+            }
         }
 
-        if (initializedIntegrityMetadata)
+        if (initializedIntegrityMetadata || initializedStoreVersionMetadata)
         {
             SaveIndex(entries);
         }
@@ -265,6 +277,12 @@ public sealed class ScriptLibraryService
         entry.UpdatedAt = DateTime.Now;
         var savedEntries = entries.Contains(entry) ? entries : entries.Append(entry);
         SaveIndex(savedEntries.Where(savedEntry => !string.IsNullOrWhiteSpace(savedEntry.FileName)));
+    }
+
+    public static string ComputeCodeSha256(string code)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        return Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false).GetBytes(code)));
     }
 
     private void SaveIndex(IEnumerable<ScriptEntry> entries)

@@ -314,6 +314,10 @@
                                Foreground="{DynamicResource Theme.Muted}" FontSize="12" Margin="1,6,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="CheckStoreScriptUpdatesButton"
+                            Content="{DynamicResource Text.CheckStoreScriptUpdates}"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="CheckStoreScriptUpdatesButton_Click" Margin="0,0,10,0"/>
                     <Button Content="{DynamicResource Text.ImportAhk}" Style="{StaticResource SecondaryButton}" Click="ImportButton_Click" Margin="0,0,10,0"/>
                     <Button Content="{DynamicResource Text.NewScript}" Style="{StaticResource PrimaryButton}" Click="NewButton_Click"/>
                 </StackPanel>

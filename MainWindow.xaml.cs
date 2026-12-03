@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private AppSettings _settings = new();
     private ScriptLibraryService _library = new(new AppSettings().ScriptsFolder);
     private readonly ObservableCollection<ScriptEntry> _entries = [];
+    private readonly Dictionary<Guid, Process> _runningScripts = [];
     private ICollectionView? _entriesView;
     private ScriptEntry? _currentEntry;
     private ScriptEntry? _contextEntry;
@@ -121,7 +122,7 @@ public partial class MainWindow : Window
             or ArgumentException)
         {
             AppDialogService.Alert(
-                this,
+                null,
                 UiPreferences.Get("LibraryErrorTitle"),
                 $"{UiPreferences.Get("LibraryError")}\n\n{exception.Message}");
             Application.Current.Shutdown();
@@ -290,6 +291,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (TryGetRunningScript(_currentEntry.Id, out var runningProcess))
+        {
+            StopScript(runningProcess!);
+            return;
+        }
+
         if ((_isDirty || string.IsNullOrWhiteSpace(_currentEntry.FileName))
             && !SaveCurrentEntry())
         {
@@ -432,7 +439,26 @@ public partial class MainWindow : Window
             process.Exited += (_, _) =>
             {
                 verifiedScript.Dispose();
-                process.Dispose();
+                if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                {
+                    process.Dispose();
+                    return;
+                }
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_runningScripts.TryGetValue(entry.Id, out var currentProcess)
+                        && ReferenceEquals(currentProcess, process))
+                    {
+                        _runningScripts.Remove(entry.Id);
+                    }
+
+                    process.Dispose();
+                    if (_currentEntry?.Id == entry.Id)
+                    {
+                        UpdateRunButtonState();
+                    }
+                }));
             };
             try
             {
@@ -448,6 +474,8 @@ public partial class MainWindow : Window
                 throw;
             }
 
+            _runningScripts[entry.Id] = process;
+            UpdateRunButtonState();
             StatusText.Text = UiPreferences.Get("RunStarted");
         }
         catch (System.ComponentModel.Win32Exception exception) when (
@@ -470,6 +498,47 @@ public partial class MainWindow : Window
         {
             ShowRunError(exception);
         }
+    }
+
+    private bool TryGetRunningScript(Guid entryId, out Process? process)
+    {
+        if (!_runningScripts.TryGetValue(entryId, out process))
+        {
+            return false;
+        }
+
+        if (!process.HasExited)
+        {
+            return true;
+        }
+
+        _runningScripts.Remove(entryId);
+        process = null;
+        return false;
+    }
+
+    private void StopScript(Process process)
+    {
+        try
+        {
+            process.Kill();
+            StatusText.Text = UiPreferences.Get("RunStopped");
+        }
+        catch (Exception exception) when (
+            exception is InvalidOperationException
+            or System.ComponentModel.Win32Exception
+            or NotSupportedException)
+        {
+            ShowRunError(exception);
+        }
+    }
+
+    private void UpdateRunButtonState()
+    {
+        var isRunning = _currentEntry is not null
+            && TryGetRunningScript(_currentEntry.Id, out _);
+        RunButton.Content = UiPreferences.Get(isRunning ? "StopScript" : "RunScript");
+        RunButton.IsEnabled = _currentEntry is not null;
     }
 
     private void ShowRunError(Exception exception)
@@ -924,6 +993,285 @@ public partial class MainWindow : Window
         await StorePage.RefreshCatalogAsync();
     }
 
+    private async void CheckStoreScriptUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var installedEntries = _entries
+            .Where(entry => entry.StoreProductId.HasValue)
+            .ToArray();
+        if (installedEntries.Length == 0)
+        {
+            AppNotificationService.Show(
+                UiPreferences.Get("StoreScriptUpdatesNoInstalled"),
+                NotificationLevel.Information,
+                UiPreferences.Get("CheckStoreScriptUpdates"));
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_settings.SupabaseProjectUrl)
+            || string.IsNullOrWhiteSpace(_settings.SupabasePublishableKey))
+        {
+            AppNotificationService.Show(
+                UiPreferences.Get("StoreScriptUpdatesNotConfigured"),
+                NotificationLevel.Warning,
+                UiPreferences.Get("CheckStoreScriptUpdates"));
+            return;
+        }
+
+        CheckStoreScriptUpdatesButton.IsEnabled = false;
+        StatusText.Text = UiPreferences.Get("StoreScriptUpdatesChecking");
+        var updatedCount = 0;
+        try
+        {
+            var store = new SupabaseStoreService(
+                _settings.SupabaseProjectUrl,
+                _settings.SupabasePublishableKey);
+            var productsById = new Dictionary<Guid, StoreProduct>();
+            var productIds = installedEntries
+                .Select(entry => entry.StoreProductId.GetValueOrDefault())
+                .Distinct()
+                .ToArray();
+            var requestedProductIds = productIds.ToHashSet();
+
+            foreach (var idBatch in productIds.Chunk(100))
+            {
+                var products = await store.LoadApprovedScriptsByIdsAsync(idBatch);
+                foreach (var product in products)
+                {
+                    productsById[product.Id] = product;
+                }
+            }
+
+            var currentInstalledEntries = _entries
+                .Where(entry => entry.StoreProductId.HasValue
+                    && requestedProductIds.Contains(entry.StoreProductId.Value))
+                .ToArray();
+            var unavailableCount = currentInstalledEntries.Count(entry =>
+                !productsById.ContainsKey(entry.StoreProductId.GetValueOrDefault()));
+            var remoteUpdates = new List<(
+                ScriptEntry Entry,
+                StoreProduct Product,
+                string CodeHash)>();
+
+            foreach (var entry in currentInstalledEntries)
+            {
+                if (!productsById.TryGetValue(entry.StoreProductId.GetValueOrDefault(), out var product))
+                {
+                    continue;
+                }
+
+                var codeHash = ScriptLibraryService.ComputeCodeSha256(product.Code);
+                if (string.Equals(entry.StoreCodeSha256, codeHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                remoteUpdates.Add((entry, product, codeHash));
+            }
+
+            if (remoteUpdates.Count == 0)
+            {
+                var message = unavailableCount > 0
+                    ? string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiPreferences.Get("StoreScriptUpdatesUnavailable"),
+                        unavailableCount)
+                    : UiPreferences.Get("StoreScriptUpdatesNone");
+                AppNotificationService.Show(
+                    message,
+                    NotificationLevel.Information,
+                    UiPreferences.Get("CheckStoreScriptUpdates"));
+                StatusText.Text = message;
+                return;
+            }
+
+            if (!ConfirmUnsavedChanges())
+            {
+                StatusText.Text = UiPreferences.Get("StoreScriptUpdatesCanceled");
+                return;
+            }
+
+            var updates = new List<(
+                ScriptEntry Entry,
+                StoreProduct Product,
+                string CodeHash,
+                bool HasLocalChanges,
+                bool IsRunning)>();
+            foreach (var remoteUpdate in remoteUpdates)
+            {
+                var localHash = ScriptLibraryService.ComputeCodeSha256(
+                    _library.ReadCode(remoteUpdate.Entry));
+                updates.Add((
+                    remoteUpdate.Entry,
+                    remoteUpdate.Product,
+                    remoteUpdate.CodeHash,
+                    !string.Equals(
+                        remoteUpdate.Entry.StoreCodeSha256,
+                        localHash,
+                        StringComparison.OrdinalIgnoreCase),
+                    TryGetRunningScript(remoteUpdate.Entry.Id, out _)));
+            }
+
+            var applicableUpdates = updates.Where(update => !update.IsRunning).ToArray();
+            if (applicableUpdates.Length == 0)
+            {
+                var message = updates.Count > 0
+                    ? string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiPreferences.Get("StoreScriptUpdatesAllRunning"),
+                        updates.Count)
+                    : unavailableCount > 0
+                        ? string.Format(
+                            CultureInfo.CurrentCulture,
+                            UiPreferences.Get("StoreScriptUpdatesUnavailable"),
+                            unavailableCount)
+                        : UiPreferences.Get("StoreScriptUpdatesNone");
+                AppNotificationService.Show(
+                    message,
+                    updates.Count > 0 ? NotificationLevel.Warning : NotificationLevel.Information,
+                    UiPreferences.Get("CheckStoreScriptUpdates"));
+                StatusText.Text = message;
+                return;
+            }
+
+            var updateNames = applicableUpdates
+                .Take(8)
+                .Select(update => update.Entry.Name
+                    + (update.HasLocalChanges
+                        ? $" {UiPreferences.Get("StoreScriptUpdatesLocalChanges")}"
+                        : ""))
+                .ToList();
+            if (applicableUpdates.Length > updateNames.Count)
+            {
+                updateNames.Add(string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiPreferences.Get("StoreScriptUpdatesMore"),
+                    applicableUpdates.Length - updateNames.Count));
+            }
+
+            var runningCount = updates.Count - applicableUpdates.Length;
+            var runningNote = runningCount > 0
+                ? "\n" + string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiPreferences.Get("StoreScriptUpdatesSkippedRunning"),
+                    runningCount)
+                : string.Empty;
+            var confirmation = string.Format(
+                CultureInfo.CurrentCulture,
+                UiPreferences.Get("ConfirmStoreScriptUpdates"),
+                applicableUpdates.Length,
+                string.Join(Environment.NewLine, updateNames),
+                runningNote);
+            if (AppDialogService.Confirm(
+                    this,
+                    UiPreferences.Get("StoreScriptUpdatesFound"),
+                    confirmation) != AppDialogChoice.Yes)
+            {
+                StatusText.Text = UiPreferences.Get("StoreScriptUpdatesCanceled");
+                return;
+            }
+
+            var skippedWhileApplying = 0;
+            foreach (var update in applicableUpdates)
+            {
+                if (TryGetRunningScript(update.Entry.Id, out _))
+                {
+                    skippedWhileApplying++;
+                    continue;
+                }
+
+                var previousName = update.Entry.Name;
+                var previousDescription = update.Entry.Description;
+                var previousVersion = update.Entry.Version;
+                var previousStoreHash = update.Entry.StoreCodeSha256;
+                try
+                {
+                    update.Entry.Name = update.Product.Name;
+                    update.Entry.Description = update.Product.Description;
+                    update.Entry.Version = update.Product.VersionKey == "AhkV1"
+                        ? "AutoHotkey v1"
+                        : "AutoHotkey v2";
+                    update.Entry.StoreCodeSha256 = update.CodeHash;
+                    _library.SaveEntry(update.Entry, update.Product.Code, _entries);
+                    updatedCount++;
+                }
+                catch
+                {
+                    update.Entry.Name = previousName;
+                    update.Entry.Description = previousDescription;
+                    update.Entry.Version = previousVersion;
+                    update.Entry.StoreCodeSha256 = previousStoreHash;
+                    throw;
+                }
+            }
+
+            _entriesView?.Refresh();
+            UpdateLibrarySummary();
+            if (_currentEntry is not null
+                && applicableUpdates.Any(update => update.Entry.Id == _currentEntry.Id)
+                && updatedCount > 0)
+            {
+                LoadEntry(_currentEntry);
+            }
+
+            var totalSkipped = runningCount + skippedWhileApplying;
+            var resultMessage = updatedCount > 0
+                ? string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiPreferences.Get("StoreScriptUpdatesUpdated"),
+                    updatedCount)
+                : string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiPreferences.Get("StoreScriptUpdatesAllRunning"),
+                    totalSkipped);
+            if (updatedCount > 0 && totalSkipped > 0)
+            {
+                resultMessage += "\n" + string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiPreferences.Get("StoreScriptUpdatesSkippedRunning"),
+                    totalSkipped);
+            }
+            if (unavailableCount > 0)
+            {
+                resultMessage += "\n" + string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiPreferences.Get("StoreScriptUpdatesUnavailable"),
+                    unavailableCount);
+            }
+
+            StatusText.Text = resultMessage;
+            AppNotificationService.Show(
+                resultMessage,
+                updatedCount > 0 ? NotificationLevel.Success : NotificationLevel.Warning,
+                UiPreferences.Get("CheckStoreScriptUpdates"));
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException
+            or TaskCanceledException
+            or InvalidDataException
+            or IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException
+            or ArgumentException
+            or NotSupportedException
+            or JsonException)
+        {
+            var message = string.Format(
+                CultureInfo.CurrentCulture,
+                UiPreferences.Get("StoreScriptUpdatesFailed"),
+                updatedCount,
+                exception.Message);
+            StatusText.Text = message;
+            AppNotificationService.Show(
+                message,
+                NotificationLevel.Error,
+                UiPreferences.Get("CheckStoreScriptUpdates"));
+        }
+        finally
+        {
+            CheckStoreScriptUpdatesButton.IsEnabled = true;
+        }
+    }
+
     private void InstallStoreProduct(StoreProduct product)
     {
         var existingEntry = _entries.FirstOrDefault(entry => entry.StoreProductId == product.Id);
@@ -953,7 +1301,8 @@ public partial class MainWindow : Window
             Name = product.Name,
             Description = product.Description,
             Version = product.VersionKey == "AhkV1" ? "AutoHotkey v1" : "AutoHotkey v2",
-            StoreProductId = product.Id
+            StoreProductId = product.Id,
+            StoreCodeSha256 = ScriptLibraryService.ComputeCodeSha256(product.Code)
         };
 
         try
@@ -1045,6 +1394,7 @@ public partial class MainWindow : Window
             StorePage.RefreshLocalizedState();
             UpdateLibrarySummary();
             RefreshEditorStatus();
+            UpdateRunButtonState();
         }
         catch (Exception exception) when (
             exception is IOException
@@ -1511,6 +1861,7 @@ public partial class MainWindow : Window
         ExportButton.IsEnabled = enabled;
         RunButton.IsEnabled = enabled;
         DeleteScriptButton.IsEnabled = enabled;
+        UpdateRunButtonState();
     }
 
     private string GetSelectedVersion()
