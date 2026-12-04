@@ -1,7 +1,7 @@
 {
-  "version": "0.9.0.3",
+  "version": "0.9.0.4",
   "downloadUrl": "https://github.com/saganruslan25-create/AHK-Manager/releases/latest/download/AHKManager-Setup.exe",
-  "sha256": "6754666dcabc18e2dd0f86ba475abb03360b74efcbbf9bc9bed878f7c6aa2a09",
-  "size": 51228199,
-  "notes": "AHK Manager 0.9 Preview.3: додано пошук оновлень встановлених скриптів і керування їх запуском та зупинкою; покращено розкладку карток магазину. Для соціальних функцій потрібне актуальне SQL-налаштування Supabase."
+  "sha256": "91695165f4430a2f5a3166ceb35ff0fbe8bcea555b9930ba40c04435e32aa9fd",
+  "size": 51297462,
+  "notes": "AHK Manager 0.9 Preview.4: магазин підключається на нових установках завдяки вбудованим публічним налаштуванням Supabase; каталог доступний без входу, а читання обмежене схваленими скриптами через RLS."
 }

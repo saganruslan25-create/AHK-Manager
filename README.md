@@ -27,6 +27,8 @@ See [GitHubUpdatePackage](./GitHubUpdatePackage/README.md) for the release asset
 
 ## Store backend
 
+The desktop app includes the Supabase Project URL and public `sb_publishable_` key so a fresh install can read the store without per-user setup. Row-level security limits anonymous catalog reads to approved scripts; uploads and account actions still require authentication. Never use a Supabase `service_role` key in the desktop app.
+
 After applying `supabase_profile_setup.sql` and creating `public.store_scripts`, run
 `supabase_store_security_setup.sql` in the Supabase SQL Editor to configure store security,
 comments, and reactions. The store social features are unavailable until this SQL setup is applied.
